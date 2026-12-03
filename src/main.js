@@ -37,6 +37,8 @@ const demoBannerText = document.getElementById('demo-banner-text');
 const autoDemoBtn = document.getElementById('btn-auto-demo');
 
 // Troubleshoot DOM
+const ticketQueueView = document.getElementById('ticket-queue-view');
+const ticketSolvedCount = document.getElementById('ticket-solved-count');
 const scenarioListEl = document.getElementById('scenario-list');
 const runbookCard = document.getElementById('runbook-card');
 const runbookSeverity = document.getElementById('runbook-severity');
@@ -52,7 +54,14 @@ const runbookDiffTitle = document.getElementById('runbook-diff-title');
 const runbookDiffRows = document.getElementById('runbook-diff-rows');
 const runbookSteps = document.getElementById('runbook-steps');
 const runbookLesson = document.getElementById('runbook-lesson');
+const runbookInterviewTip = document.getElementById('runbook-interview-tip');
 const runbookActions = document.getElementById('runbook-actions');
+const tpStep1 = document.getElementById('tp-step-1');
+const tpStep2 = document.getElementById('tp-step-2');
+const tpStep3 = document.getElementById('tp-step-3');
+const traceTitleEl = document.getElementById('trace-title');
+const traceAccEl = document.getElementById('trace-acc');
+const traceStepsEl = document.getElementById('trace-steps');
 
 const globalStatusPill = document.getElementById('global-status-pill');
 const systemStatusDot = document.getElementById('system-status-dot');
@@ -107,10 +116,13 @@ function dismissWelcome() {
   welcomeCard?.classList.add('hidden');
 }
 
-// Mastery Tracker (6 learn stages + 4 troubleshooting tickets = 10)
+// Mastery Tracker (6 learn stages + 5 troubleshooting tickets = 11)
 function updateMastery() {
   const total = visitedStages.size + solvedTickets.size;
-  masteryText.textContent = `${total} / 10 Mastered`;
+  masteryText.textContent = `${total} / 11 Mastered`;
+  if (ticketSolvedCount) {
+    ticketSolvedCount.textContent = `${solvedTickets.size} / 5 Solved`;
+  }
   save3dProgress();
 }
 
@@ -533,8 +545,21 @@ autoDemoBtn.addEventListener('click', startAutoDemo);
 document.getElementById('btn-stop-demo').addEventListener('click', stopAutoDemo);
 
 // =========================================================
-// MODE 2: TROUBLESHOOT LAB & STUDY TRACER
+// MODE 2: TROUBLESHOOT LAB (TICKET QUEUE <-> FOCUSED WORKSPACE + LIVE TRACER)
 // =========================================================
+document.querySelectorAll('[data-tstab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tstab;
+    document.querySelectorAll('[data-tstab]').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('ts-tickets-pane')?.classList.toggle('hidden', tab !== 'tickets');
+    document.getElementById('ts-tracer-pane')?.classList.toggle('hidden', tab !== 'tracer');
+  });
+});
+
+document.getElementById('btn-back-tickets')?.addEventListener('click', () => {
+  activateScenario('normal');
+});
+
 function resetScenarioQuietly() {
   activeScenarioId = 'normal';
   diagCompleted = false;
@@ -543,6 +568,7 @@ function resetScenarioQuietly() {
   updateKpis(SCENARIOS[0], false);
   renderScenarioList();
   runbookCard.classList.add('hidden');
+  ticketQueueView?.classList.remove('hidden');
 }
 
 function updateKpis(scenario, resolved = false) {
@@ -603,15 +629,25 @@ function renderScenarioList() {
 function renderRunbook(scenario) {
   if (scenario.id === 'normal') {
     runbookCard.classList.add('hidden');
+    ticketQueueView?.classList.remove('hidden');
     return;
   }
 
+  // Switch cleanly into Focused Active Ticket Workspace at the very top of the panel!
+  ticketQueueView?.classList.add('hidden');
   runbookCard.classList.remove('hidden');
+  leftPanel.scrollTop = 0;
+
+  // Update 3-step visual progress bar
+  tpStep1.className = `tp-step ${diagCompleted || fixCompleted ? 'done' : 'active'}`;
+  tpStep2.className = `tp-step ${fixCompleted ? 'done' : diagCompleted ? 'active' : ''}`;
+  tpStep3.className = `tp-step ${fixCompleted ? 'done' : ''}`;
+
   runbookCard.classList.toggle('resolved', fixCompleted);
   runbookSeverity.textContent = fixCompleted ? '✓ TICKET RESOLVED' : `${scenario.severityLabel} INCIDENT`;
   runbookTicket.textContent = scenario.ticket;
   runbookTitle.textContent = scenario.name;
-  runbookCaller.textContent = `Caller: ${scenario.caller}`;
+  runbookCaller.textContent = `${scenario.caller}`;
   runbookDesc.textContent = scenario.description;
 
   // Interactive 3-Choice Clinical Triage before diagnosis completes
@@ -677,16 +713,30 @@ function renderRunbook(scenario) {
 
   if (fixCompleted && scenario.lesson) {
     runbookLesson.classList.remove('hidden');
-    runbookLesson.innerHTML = `<strong>Key PACS Lesson:</strong> ${scenario.lesson}`;
+    runbookLesson.innerHTML = `<strong>✓ Key PACS Lesson:</strong> ${scenario.lesson}`;
   } else {
     runbookLesson.classList.add('hidden');
   }
 
+  if (fixCompleted && scenario.interviewTip) {
+    runbookInterviewTip.classList.remove('hidden');
+    runbookInterviewTip.innerHTML = `<strong>🎤 How to say this in your interview:</strong><br />${scenario.interviewTip}`;
+  } else {
+    runbookInterviewTip.classList.add('hidden');
+  }
+
   if (fixCompleted) {
-    runbookActions.innerHTML = `
-      <button class="action-btn ghost full-width" id="btn-runbook-normal">Close Ticket &amp; View Overview</button>
-    `;
-    document.getElementById('btn-runbook-normal').addEventListener('click', () => activateScenario('normal'));
+    const nextUnsolved = SCENARIOS.find((s) => s.id !== 'normal' && !solvedTickets.has(s.id));
+    runbookActions.innerHTML = nextUnsolved
+      ? `
+        <button class="action-btn primary full-width" id="btn-next-ticket">Next Unsolved Ticket: ${nextUnsolved.ticket} →</button>
+        <button class="action-btn ghost full-width" id="btn-runbook-normal">Back to All Tickets</button>`
+      : `
+        <div class="lesson-box" style="text-align:center;">🎉 All 5 Hospital Tickets Resolved! Try the Windows Admin Console for live CLI practice.</div>
+        <a class="action-btn emerald-outline full-width" href="./admin.html">🖥️ Open Windows Admin Console →</a>
+        <button class="action-btn ghost full-width" id="btn-runbook-normal">Back to All Tickets</button>`;
+    document.getElementById('btn-next-ticket')?.addEventListener('click', () => activateScenario(nextUnsolved.id));
+    document.getElementById('btn-runbook-normal')?.addEventListener('click', () => activateScenario('normal'));
   } else if (!diagCompleted) {
     runbookActions.innerHTML = `
       <button class="action-btn ghost full-width" id="btn-run-diag">Skip Quiz · ${scenario.diagActionLabel}</button>
@@ -735,27 +785,56 @@ function activateScenario(id) {
 
 document.getElementById('btn-reset-normal').addEventListener('click', () => activateScenario('normal'));
 
-// Live Study Tracer
+// Live 5-Step End-to-End Study Tracer (Synced Visually to 3D Packet Hops!)
+let activeTraceRunId = 0;
+
 function traceStudy(studyKey) {
   const study = STUDY_TEMPLATES[studyKey];
   if (!study) return;
   if (activeScenarioId !== 'normal' && !fixCompleted) {
-    activateScenario('normal');
+    resetScenarioQuietly();
   }
+
+  const runId = ++activeTraceRunId;
   pushLog('ADMIN', `=== Tracing Study: ${study.title} (${study.accession} · ${study.slices}) ===`);
+  pacsScene.clearFocusHighlight();
   pacsScene.setCameraPreset('overview');
   updateCameraPresetHighlight('overview');
 
+  if (traceTitleEl) traceTitleEl.textContent = study.title.toUpperCase();
+  if (traceAccEl) {
+    traceAccEl.textContent = `${study.accession} · ${study.slices}`;
+    traceAccEl.classList.remove('hidden');
+  }
+
+  const renderTraceSteps = (currentIdx) => {
+    if (!traceStepsEl) return;
+    traceStepsEl.innerHTML = study.steps
+      .map((st, idx) => {
+        const cls = idx < currentIdx ? 'done' : idx === currentIdx ? 'active' : '';
+        return `
+          <div class="trace-step ${cls}">
+            <span class="trace-num">${idx < currentIdx ? '✓' : `${idx + 1}.`}</span>
+            <span><strong class="${st.tag === 'HL7' ? 'emerald' : st.tag === 'CPACS' ? 'violet' : 'cyan'}">[${st.tag}]</strong> ${st.msg}</span>
+          </div>`;
+      })
+      .join('');
+  };
+
   const runStep = (index) => {
+    if (runId !== activeTraceRunId) return;
+    renderTraceSteps(index);
     if (index >= study.steps.length) {
+      pacsScene.clearFocusHighlight();
       pushLog('ADMIN', `=== Study Complete: ${study.accession} finalized and visible in EHR ===`);
       return;
     }
     const st = study.steps[index];
     pushLog(st.tag, st.msg);
+    pacsScene.setFocusHighlight([], [st.link]);
     const burstProto = st.tag === 'HL7' ? 'hl7' : st.tag === 'CPACS' ? 'cpacs' : 'dicom';
     pacsScene.fireStudyBurst(st.link, burstProto, () => {
-      setTimeout(() => runStep(index + 1), 220);
+      setTimeout(() => runStep(index + 1), 260);
     });
   };
   runStep(0);

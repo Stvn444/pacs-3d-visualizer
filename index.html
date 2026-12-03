@@ -201,69 +201,105 @@
       <div class="mode-view hidden" id="view-troubleshoot">
         <div class="health-strip">
           <span class="status-pill healthy" id="global-status-pill">ALL SYSTEMS NOMINAL</span>
-          <button class="mini-pill-btn" id="btn-reset-normal">Reset All</button>
+          <button class="mini-pill-btn" id="btn-reset-normal">↺ Reset</button>
         </div>
 
-        <div class="kpi-grid">
-          <div class="kpi-card">
-            <span class="kpi-label">DICOM C-STORE</span>
-            <span class="kpi-value cyan" id="kpi-dicom">99.9%</span>
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-tstab="tickets">🚨 Help Desk Tickets (5)</button>
+          <button class="sub-tab" data-tstab="tracer">▶ Trace Live Exam</button>
+        </div>
+
+        <!-- Troubleshoot Sub-View A: Help Desk Tickets -->
+        <div id="ts-tickets-pane" class="learn-pane">
+          <!-- Ticket Queue List -->
+          <div id="ticket-queue-view" class="learn-pane">
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-label">DICOM C-STORE</span>
+                <span class="kpi-value cyan" id="kpi-dicom">99.9%</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">HL7 Queue</span>
+                <span class="kpi-value emerald" id="kpi-hl7">0 Pending</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Active Studies</span>
+                <span class="kpi-value" id="kpi-studies">42 / hr</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Exception Queue</span>
+                <span class="kpi-value" id="kpi-exceptions">0</span>
+              </div>
+            </div>
+
+            <div class="block-group">
+              <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="block-label">CLICK ANY TICKET TO TRIAGE &amp; FIX</span>
+                <span class="mono" style="font-size:11.5px;color:var(--emerald);" id="ticket-solved-count">0 / 5 Solved</span>
+              </div>
+              <div class="scenario-list" id="scenario-list"></div>
+            </div>
           </div>
-          <div class="kpi-card">
-            <span class="kpi-label">HL7 Queue</span>
-            <span class="kpi-value emerald" id="kpi-hl7">0 Pending</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Active Studies</span>
-            <span class="kpi-value" id="kpi-studies">42 / hr</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Exception Queue</span>
-            <span class="kpi-value" id="kpi-exceptions">0</span>
+
+          <!-- Focused Active Ticket Workspace (Opens right at top — zero scrolling!) -->
+          <div class="runbook-card hidden" id="runbook-card">
+            <div class="ticket-ws-topbar">
+              <button class="mini-pill-btn" id="btn-back-tickets">← All Tickets</button>
+              <span class="runbook-ticket" id="runbook-ticket">INC-4821</span>
+            </div>
+
+            <!-- 3-Step Visual Progress Bar -->
+            <div class="ticket-progress" id="ticket-progress">
+              <span class="tp-step active" id="tp-step-1">1. Triage</span>
+              <span class="tp-step" id="tp-step-2">2. Config Diff</span>
+              <span class="tp-step" id="tp-step-3">3. Fix Applied</span>
+            </div>
+
+            <div class="runbook-header">
+              <span class="runbook-badge" id="runbook-severity">P1 INCIDENT</span>
+              <span class="caller-tag" id="runbook-caller"></span>
+            </div>
+            <h3 class="runbook-title" id="runbook-title"></h3>
+            <p class="runbook-desc" id="runbook-desc"></p>
+
+            <!-- Interactive 3-Choice Clinical Triage -->
+            <div class="triage-box hidden" id="runbook-triage">
+              <span class="block-label">STEP 1 · PICK THE SAFE PACS ADMIN ACTION</span>
+              <div class="triage-choices" id="runbook-triage-choices"></div>
+              <div class="triage-feedback hidden" id="runbook-triage-feedback"></div>
+            </div>
+
+            <!-- Visual Config / Protocol Diff -->
+            <div class="diff-box hidden" id="runbook-diff">
+              <div class="diff-head" id="runbook-diff-title">Diagnostics Comparison</div>
+              <div class="diff-rows" id="runbook-diff-rows"></div>
+            </div>
+
+            <div class="runbook-steps" id="runbook-steps"></div>
+            <div class="lesson-box hidden" id="runbook-lesson"></div>
+            <div class="interview-tip-box hidden" id="runbook-interview-tip"></div>
+            <div class="runbook-actions" id="runbook-actions"></div>
           </div>
         </div>
 
-        <div class="block-group">
-          <span class="block-label">TRACE LIVE END-TO-END STUDY</span>
+        <!-- Troubleshoot Sub-View B: Live 5-Step End-to-End Study Tracer -->
+        <div id="ts-tracer-pane" class="learn-pane hidden">
+          <p class="muted-hint">Pick a clinical exam below to fire live packets across the 3D hospital and follow every HL7 &amp; DICOM hop in real time:</p>
           <div class="study-buttons">
-            <button class="study-btn" data-study="ct-stroke"><span class="tag dicom">CT</span> STAT Stroke</button>
-            <button class="study-btn" data-study="mri-brain"><span class="tag dicom">MR</span> Brain MRI</button>
-            <button class="study-btn" data-study="cardiac-cath"><span class="tag cpacs">XA</span> Cath CPACS</button>
-            <button class="study-btn" data-study="xray-chest"><span class="tag dicom">DX</span> Chest X-Ray</button>
+            <button class="study-btn" data-study="ct-stroke"><span class="tag dicom">CT</span> STAT Stroke Head</button>
+            <button class="study-btn" data-study="mri-brain"><span class="tag dicom">MR</span> 3T Brain MRI</button>
+            <button class="study-btn" data-study="cardiac-cath"><span class="tag cpacs">XA</span> Cardiac Cath (CPACS)</button>
+            <button class="study-btn" data-study="xray-chest"><span class="tag dicom">DX</span> Portable Chest X-Ray</button>
           </div>
-        </div>
-
-        <div class="block-group">
-          <span class="block-label">INCOMING HELP DESK TICKETS</span>
-          <div class="scenario-list" id="scenario-list"></div>
-        </div>
-
-        <!-- Active Incident Ticket Workspace -->
-        <div class="runbook-card hidden" id="runbook-card">
-          <div class="runbook-header">
-            <span class="runbook-badge" id="runbook-severity">P1 INCIDENT</span>
-            <span class="runbook-ticket" id="runbook-ticket">INC-4821</span>
+          <div class="trace-card" id="trace-card">
+            <div class="trace-head">
+              <span class="block-label" id="trace-title">READY TO TRACE STUDY</span>
+              <span class="tag hl7 hidden" id="trace-acc">ACC-88412</span>
+            </div>
+            <div class="trace-steps" id="trace-steps">
+              <p class="muted-hint">Click any exam above to watch all 5 steps animate live across the 3D scene.</p>
+            </div>
           </div>
-          <h3 class="runbook-title" id="runbook-title"></h3>
-          <div class="caller-tag" id="runbook-caller"></div>
-          <p class="runbook-desc" id="runbook-desc"></p>
-
-          <!-- Interactive 3-Choice Clinical Triage -->
-          <div class="triage-box hidden" id="runbook-triage">
-            <span class="block-label">CHOOSE YOUR FIRST PACS ADMIN ACTION</span>
-            <div class="triage-choices" id="runbook-triage-choices"></div>
-            <div class="triage-feedback hidden" id="runbook-triage-feedback"></div>
-          </div>
-
-          <!-- Visual Config / Protocol Diff -->
-          <div class="diff-box hidden" id="runbook-diff">
-            <div class="diff-head" id="runbook-diff-title">Diagnostics Comparison</div>
-            <div class="diff-rows" id="runbook-diff-rows"></div>
-          </div>
-
-          <div class="runbook-steps" id="runbook-steps"></div>
-          <div class="lesson-box hidden" id="runbook-lesson"></div>
-          <div class="runbook-actions" id="runbook-actions"></div>
         </div>
       </div>
 

@@ -635,6 +635,8 @@ export const SCENARIOS = [
     ],
     lesson:
       'AE Titles are strictly case-sensitive and exact-match. Vendor updates frequently reset or mistype local destination tables. Always run C-ECHO first to isolate association rejections.',
+    interviewTip:
+      '"I always start with ping and a DICOM C-ECHO to isolate association errors, verify Calling/Called AE Title, IP, and Port on both ends, and flush the scanner send queue once C-ECHO passes."',
     triageChoices: [
       {
         label: 'Run DICOM C-ECHO from CT_ER_01 & inspect AE Title / Port config',
@@ -694,6 +696,8 @@ export const SCENARIOS = [
     ],
     lesson:
       'Never let techs free-type MRNs if MWL goes down—that creates dozens of Exception Queue mismatches! Always check whether the outage affects one patient (order status) or all patients (HL7 thread/MWL broker).',
+    interviewTip:
+      '"First I determine if one patient is missing (check Arrived status in Epic Radiant) or all patients (inspect the HL7 ORM outbound queue and restart the stalled MWL Broker thread)."',
     triageChoices: [
       {
         label: 'Inspect HL7 Engine outbound RIS_TO_MWL thread & queue depth',
@@ -753,6 +757,8 @@ export const SCENARIOS = [
     ],
     lesson:
       'When Accession # doesn’t match the RIS order, PACS safely quarantines the study in the Exception Queue rather than showing it on the wrong order. Always double-check 2 patient identifiers before merging.',
+    interviewTip:
+      '"I check the PACS Exception Queue, verify two patient identifiers (Name and DOB) against the live RIS order, reconcile the mistyped DICOM tags, and never ask to repeat radiation."',
     triageChoices: [
       {
         label: 'Audit PACS Exception Queue & compare DICOM tags (MRN / Acc#) to RIS',
@@ -812,6 +818,8 @@ export const SCENARIOS = [
     ],
     lesson:
       'Radiologist productivity depends on Hanging Protocols, prior prefetching, and dictation context sync. Supporting physicians quickly and calmly is half the job of a great PACS Admin I.',
+    interviewTip:
+      '"For STAT cases I provide an immediate workaround first, then check DICOM SeriesDescription wildcard rules, VNA prior-prefetch policies, and dictation Accession context sync."',
     triageChoices: [
       {
         label: 'Inspect workstation Hanging Protocol rules, VNA prefetch & dictation sync',
@@ -845,6 +853,67 @@ export const SCENARIOS = [
       { tag: 'ADMIN', msg: 'Updated Hanging Protocol wildcard (*CHEST*) & enabled 24-month VNA prefetch' },
       { tag: 'DICOM', msg: 'RAD-WS-014 prefetched prior exam & loaded 2x2 MPR Hanging Protocol' },
       { tag: 'HL7', msg: 'Dictation context sync restored — Accession auto-lock verified' },
+    ],
+  },
+  {
+    id: 'cpacs-cine',
+    name: 'Cardiology CPACS Cine & DICOM SR Failure',
+    shortDesc: 'Cath Lab XA cine loops & heart measurements not reaching CPACS.',
+    severity: 'p1',
+    severityLabel: 'P1 CRIT',
+    ticket: 'INC-4875',
+    caller: 'Cath Lab RN · Interventional Cardiology',
+    focusCamera: 'modalities',
+    faultNodes: ['cath'],
+    warnNodes: ['pacs'],
+    faultLinks: ['cath-pacs'],
+    warnLinks: ['hl7-cath'],
+    kpis: { dicom: '89.4%', hl7: '3 SR Retries', studies: '34 / hr', exceptions: '0' },
+    description:
+      '"Our Left Heart Cath cine loops and Ejection Fraction (EF) measurements aren’t appearing in CPACS or Epic Cupid! The cardiologist is waiting to finalize the procedure."',
+    diffTitle: 'Cardiology CPACS Destination & SR Config (CARD_CATH_01)',
+    diffRows: [
+      { field: 'Called AE Title', bad: 'CPACS_CORE', good: 'CPACS_CORE', match: true },
+      { field: 'CPACS TCP Port', bad: '104 (Wrong — Rad Port) ❌', good: '11112 (CPACS Port) ✓', match: false },
+      { field: 'DICOM SR Export', bad: 'Disabled ❌', good: 'Enabled -> Cupid ✓', match: false },
+    ],
+    lesson:
+      'Cardiology CPACS often runs on a dedicated AE Title & Port (e.g., CPACS_CORE:11112) separate from Radiology PACS (:104) to handle heavy multi-frame XA/Echo cine loops and DICOM Structured Reports (SR) into Epic Cupid.',
+    interviewTip:
+      '"Cardiology CPACS carries large multi-frame cine video loops and DICOM Structured Reports feeding Epic Cupid—so I verify the dedicated CPACS AE/Port (11112), QoS bandwidth, and SR export settings."',
+    triageChoices: [
+      {
+        label: 'Verify CARD_CATH_01 targets CPACS_CORE on Port 11112 & enable DICOM SR export',
+        correct: true,
+        feedback: 'Exact right Cardiology CPACS check! Cath Lab was pointing to Radiology Port 104 instead of CPACS Port 11112 with SR disabled.',
+      },
+      {
+        label: 'Tell the cardiologist to type all 28 cine measurements manually into a Word doc',
+        correct: false,
+        feedback: 'Manual transcription risks clinical measurement errors—fix the DICOM SR & CPACS port so hemodynamics flow cleanly into Epic Cupid.',
+      },
+      {
+        label: 'Shut down all Radiology CT and MRI scanners to free bandwidth',
+        correct: false,
+        feedback: 'Never take ER Radiology modalities offline! Fix the misconfigured Cardiology port (104 -> 11112) directly.',
+      },
+    ],
+    diagnosticSteps: [
+      'Test C-ECHO from CARD_CATH_01 to CPACS_CORE on Port 11112',
+      'Inspect Cath Lab destination port & DICOM Structured Report (SR) toggle',
+      'Switch port to 11112, enable SR export, and resend 28 XA cine runs',
+    ],
+    diagActionLabel: '1. Inspect CPACS Port & SR Config',
+    diagLogs: [
+      { tag: 'ADMIN', msg: 'Checking CARD_CATH_01 destination table -> Currently pointed at 10.42.8.105:104 ...' },
+      { tag: 'ALERT', msg: 'CPACS_CORE connection refused on Port 104 (Cardiology listener runs on Port 11112).' },
+      { tag: 'ADMIN', msg: 'Detected DICOM SR (Structured Report) export toggle disabled after cart reboot.' },
+    ],
+    fixActionLabel: '2. Switch to Port 11112, Enable SR & Push Cine',
+    fixLogs: [
+      { tag: 'ADMIN', msg: 'Updated CARD_CATH_01 target -> CPACS_CORE (10.42.8.105:11112) + DICOM SR ON' },
+      { tag: 'CPACS', msg: 'C-ECHO CARD_CATH_01 -> CPACS_CORE:11112 [0x0000 SUCCESS · 9ms]' },
+      { tag: 'CPACS', msg: 'Transmitted 28 XA Cine Runs + DICOM SR (LVEF 60%) -> CPACS & Epic Cupid' },
     ],
   },
 ];
