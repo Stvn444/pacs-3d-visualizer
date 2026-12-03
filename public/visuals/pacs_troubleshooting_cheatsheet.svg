@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070d19"/>
+      <stop offset="100%" stop-color="#0d182b"/>
+    </linearGradient>
+    <filter id="glow" x="-15%" y="-15%" width="130%" height="130%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="760" fill="url(#bg)"/>
+
+  <!-- Header -->
+  <rect x="36" y="28" width="1208" height="76" rx="14" fill="#111d33" stroke="#283c5c" stroke-width="1.5"/>
+  <text x="64" y="64" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="700" letter-spacing="2">EISENHOWER HEALTH · PACS ADMINISTRATOR I PLAYBOOK</text>
+  <text x="64" y="90" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, Inter, Segoe UI, sans-serif" font-size="24" font-weight="800">Daily Hospital PACS Troubleshooting Cheat Sheet (4 Core Tickets)</text>
+
+  <!-- Card 1: Top-Left (Cyan) -->
+  <rect x="36" y="126" width="590" height="292" rx="14" fill="#0f1b30" stroke="#38bdf8" stroke-width="2"/>
+  <rect x="36" y="126" width="590" height="48" rx="14" fill="#132944"/>
+  <text x="60" y="157" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="16" font-weight="700">1. SCANNER CAN'T SEND IMAGES (DICOM C-STORE)</text>
+
+  <text x="60" y="202" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="600">SYMPTOM: ER CT / MRI images stuck in local scanner send queue</text>
+  <!-- Mini visual flow -->
+  <rect x="60" y="218" width="135" height="44" rx="8" fill="#172844" stroke="#38bdf8"/>
+  <text x="127" y="245" text-anchor="middle" fill="#fff" font-family="monospace" font-size="13" font-weight="700">CT_ER_01</text>
+  <line x1="195" y1="240" x2="295" y2="240" stroke="#fb7185" stroke-width="3" stroke-dasharray="6 4"/>
+  <circle cx="245" cy="240" r="14" fill="#4c1020" stroke="#fb7185" stroke-width="2"/>
+  <text x="245" y="245" text-anchor="middle" fill="#fb7185" font-family="sans-serif" font-size="15" font-weight="800">✕</text>
+  <rect x="295" y="218" width="175" height="44" rx="8" fill="#172844" stroke="#38bdf8"/>
+  <text x="382" y="245" text-anchor="middle" fill="#fff" font-family="monospace" font-size="13" font-weight="700">PACS_PROD : 104</text>
+
+  <text x="60" y="295" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Step 1: Run <tspan fill="#38bdf8" font-family="monospace">ping</tspan> then <tspan fill="#38bdf8" font-family="monospace">echoscu</tspan> (DICOM C-ECHO)</text>
+  <text x="60" y="325" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Step 2: Check 3 Pillars: <tspan fill="#34d399">AE Title (Case-Sensitive)</tspan> + IP + Port</text>
+  <text x="60" y="355" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Step 3: Check Tier-1 disk capacity &amp; DICOM router service</text>
+  <text x="60" y="388" fill="#fb7185" font-family="sans-serif" font-size="14" font-weight="700">NEVER reboot production PACS for a single-scanner issue!</text>
+
+  <!-- Card 2: Top-Right (Emerald) -->
+  <rect x="654" y="126" width="590" height="292" rx="14" fill="#0f1b30" stroke="#34d399" stroke-width="2"/>
+  <rect x="654" y="126" width="590" height="48" rx="14" fill="#10322b"/>
+  <text x="678" y="157" fill="#34d399" font-family="ui-monospace, monospace" font-size="16" font-weight="700">2. BLANK MODALITY WORKLIST (HL7 / MWL)</text>
+
+  <text x="678" y="202" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="600">SYMPTOM: Techs cannot see scheduled patients on scanner console</text>
+  <rect x="678" y="218" width="130" height="44" rx="8" fill="#172844" stroke="#34d399"/>
+  <text x="743" y="245" text-anchor="middle" fill="#fff" font-family="monospace" font-size="13" font-weight="700">Epic RIS</text>
+  <line x1="808" y1="240" x2="878" y2="240" stroke="#fbbf24" stroke-width="3"/>
+  <rect x="878" y="218" width="165" height="44" rx="8" fill="#3b260b" stroke="#fbbf24" stroke-width="2"/>
+  <text x="960" y="245" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="12.5" font-weight="700">14 ORM QUEUED</text>
+  <line x1="1043" y1="240" x2="1095" y2="240" stroke="#fb7185" stroke-width="3" stroke-dasharray="5 4"/>
+  <rect x="1095" y="218" width="122" height="44" rx="8" fill="#172844" stroke="#38bdf8"/>
+  <text x="1156" y="245" text-anchor="middle" fill="#fff" font-family="monospace" font-size="13" font-weight="700">MR_3T_02</text>
+
+  <text x="678" y="295" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ 1 Patient Missing? Verify order is "Arrived" in Epic Radiant/Cupid</text>
+  <text x="678" y="325" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ All Patients Missing? Inspect HL7 <tspan fill="#34d399" font-family="monospace">ORM^O01</tspan> thread &amp; restart</text>
+  <text x="678" y="355" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Verify recovery with <tspan fill="#38bdf8" font-family="monospace">findscu -mwl CT</tspan> (Port 105)</text>
+  <text x="678" y="388" fill="#fb7185" font-family="sans-serif" font-size="14" font-weight="700">NEVER tell techs to free-type MRNs (creates Exception mismatches)!</text>
+
+  <!-- Card 3: Bottom-Left (Amber) -->
+  <rect x="36" y="440" width="590" height="292" rx="14" fill="#0f1b30" stroke="#fbbf24" stroke-width="2"/>
+  <rect x="36" y="440" width="590" height="48" rx="14" fill="#33250c"/>
+  <text x="60" y="471" fill="#fbbf24" font-family="ui-monospace, monospace" font-size="16" font-weight="700">3. MISSING IN EHR (EXCEPTION QUEUE)</text>
+
+  <text x="60" y="516" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="600">SYMPTOM: Portable X-Ray completed, but doctor sees no images in EHR</text>
+  <rect x="60" y="532" width="140" height="44" rx="8" fill="#172844" stroke="#fbbf24"/>
+  <text x="130" y="559" text-anchor="middle" fill="#fde68a" font-family="monospace" font-size="12.5" font-weight="700">Acc# "8850"</text>
+  <line x1="200" y1="554" x2="262" y2="554" stroke="#fbbf24" stroke-width="3"/>
+  <rect x="262" y="532" width="155" height="44" rx="8" fill="#3a1622" stroke="#fb7185"/>
+  <text x="339" y="559" text-anchor="middle" fill="#fecdd3" font-family="monospace" font-size="12.5" font-weight="700">EXCEPTION Q</text>
+  <line x1="417" y1="554" x2="472" y2="554" stroke="#34d399" stroke-width="3"/>
+  <rect x="472" y="532" width="132" height="44" rx="8" fill="#10322b" stroke="#34d399"/>
+  <text x="538" y="559" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="12.5" font-weight="700">ACC-88501 ✓</text>
+
+  <text x="60" y="609" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Step 1: Open PACS Exception Queue &amp; check <tspan fill="#38bdf8" font-family="monospace">(0008,0050) Acc#</tspan></text>
+  <text x="60" y="639" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Step 2: Confirm <tspan fill="#34d399">2 Patient Identifiers (Name + DOB)</tspan> vs. RIS Order</text>
+  <text x="60" y="669" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Step 3: Reconcile DICOM tags &amp; verify images link in EHR</text>
+  <text x="60" y="702" fill="#fb7185" font-family="sans-serif" font-size="14" font-weight="700">NEVER repeat radiation or delete clinical exams!</text>
+
+  <!-- Card 4: Bottom-Right (Violet) -->
+  <rect x="654" y="440" width="590" height="292" rx="14" fill="#0f1b30" stroke="#a78bfa" stroke-width="2"/>
+  <rect x="654" y="440" width="590" height="48" rx="14" fill="#231842"/>
+  <text x="678" y="471" fill="#c4b5fd" font-family="ui-monospace, monospace" font-size="16" font-weight="700">4. READING ROOM / HANGING PROTOCOLS / ORU</text>
+
+  <text x="678" y="516" fill="#94a3b8" font-family="sans-serif" font-size="14" font-weight="600">SYMPTOM: Wrong layout, missing priors, or dictation/report lag</text>
+  <rect x="678" y="532" width="160" height="44" rx="8" fill="#172844" stroke="#a78bfa"/>
+  <text x="758" y="559" text-anchor="middle" fill="#ddd6fe" font-family="monospace" font-size="12.5" font-weight="700">RAD-WS-014</text>
+  <line x1="838" y1="554" x2="896" y2="554" stroke="#a78bfa" stroke-width="3"/>
+  <rect x="896" y="532" width="142" height="44" rx="8" fill="#172844" stroke="#38bdf8"/>
+  <text x="967" y="559" text-anchor="middle" fill="#7dd3fc" font-family="monospace" font-size="12.5" font-weight="700">2x2 + PRIOR</text>
+  <line x1="1038" y1="554" x2="1088" y2="554" stroke="#34d399" stroke-width="3"/>
+  <rect x="1088" y="532" width="130" height="44" rx="8" fill="#10322b" stroke="#34d399"/>
+  <text x="1153" y="559" text-anchor="middle" fill="#6ee7b7" font-family="monospace" font-size="12.5" font-weight="700">ORU^R01 ✓</text>
+
+  <text x="678" y="609" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Check <tspan fill="#38bdf8" font-family="monospace">(0008,103E) SeriesDescription</tspan> wildcard match (*CHEST*)</text>
+  <text x="678" y="639" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Verify Cloud VNA 24-month Prior Prefetch rule for body part</text>
+  <text x="678" y="669" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="600">▸ Rebind Dictation Context Sync &amp; trace <tspan fill="#34d399" font-family="monospace">ORU^R01</tspan> to EHR</text>
+  <text x="678" y="702" fill="#34d399" font-family="sans-serif" font-size="14" font-weight="700">STAT TIP: Give radiologist an immediate workaround first, then root-cause!</text>
+</svg>

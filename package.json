@@ -1,0 +1,18 @@
+{
+  "name": "pacs-3d-visualizer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Interactive 3D Enterprise PACS, RIS, and CPACS Architecture & Troubleshooting Visualizer built with Three.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

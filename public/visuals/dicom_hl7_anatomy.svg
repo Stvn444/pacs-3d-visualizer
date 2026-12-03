@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 540" width="1280" height="540">
+  <rect width="1280" height="540" fill="#070d19"/>
+
+  <text x="44" y="48" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="14" font-weight="700" letter-spacing="2">PROTOCOL ARCHITECTURE COMPARISON</text>
+  <text x="44" y="78" fill="#ffffff" font-family="-apple-system, Inter, Segoe UI, sans-serif" font-size="24" font-weight="800">HL7 v2 vs. DICOM — &amp; Radiology PACS vs. Cardiology CPACS</text>
+
+  <!-- Left Box: HL7 v2 -->
+  <rect x="44" y="104" width="584" height="398" rx="14" fill="#0f1b30" stroke="#34d399" stroke-width="2"/>
+  <rect x="44" y="104" width="584" height="46" rx="14" fill="#10322b"/>
+  <text x="68" y="134" fill="#34d399" font-family="ui-monospace, monospace" font-size="16" font-weight="700">HL7 v2 · CLINICAL TEXT &amp; ORDERS (NO IMAGES)</text>
+
+  <text x="68" y="182" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="700">Pipe-Delimited Text Messages Over MLLP (TCP Ports 2575 / 6661)</text>
+
+  <rect x="68" y="200" width="536" height="126" rx="10" fill="#060b14" stroke="#263a59"/>
+  <text x="84" y="228" fill="#34d399" font-family="monospace" font-size="13" font-weight="700">MSH<tspan fill="#cbd5e1" font-weight="400">|^~\&amp;|EPIC_RADIANT|EMC|MWL_BROKER||ORM^O01</tspan></text>
+  <text x="84" y="256" fill="#34d399" font-family="monospace" font-size="13" font-weight="700">PID<tspan fill="#cbd5e1" font-weight="400">|1||MRN-492018^^^EMC||DOE^JANE||19680412|F</tspan></text>
+  <text x="84" y="284" fill="#34d399" font-family="monospace" font-size="13" font-weight="700">ORC<tspan fill="#cbd5e1" font-weight="400">|NW|ORD-7712|||||^^^202612030815^^STAT</tspan></text>
+  <text x="84" y="312" fill="#34d399" font-family="monospace" font-size="13" font-weight="700">OBR<tspan fill="#cbd5e1" font-weight="400">|1|ORD-7712|ACC-88412|CT_HEAD_WO^CT HEAD</tspan></text>
+
+  <text x="68" y="362" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="700">ADT (A08/A40)<tspan fill="#e2e8f0" font-family="sans-serif" font-weight="400">  →  Patient Demographics &amp; Patient Merges</tspan></text>
+  <text x="68" y="394" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="700">ORM^O01      <tspan fill="#e2e8f0" font-family="sans-serif" font-weight="400">  →  Imaging Order (Creates Accession # -&gt; MWL)</tspan></text>
+  <text x="68" y="426" fill="#6ee7b7" font-family="monospace" font-size="14" font-weight="700">ORU^R01      <tspan fill="#e2e8f0" font-family="sans-serif" font-weight="400">  →  Finalized Physician Report Returning to EHR</tspan></text>
+  <text x="68" y="466" fill="#94a3b8" font-family="sans-serif" font-size="13.5">EHR Modules at Eisenhower Health: <tspan fill="#ffffff" font-weight="700">Epic Radiant (Radiology)</tspan> &amp; <tspan fill="#c4b5fd" font-weight="700">Epic Cupid (Cardiology)</tspan></text>
+
+  <!-- Right Box: DICOM -->
+  <rect x="652" y="104" width="584" height="398" rx="14" fill="#0f1b30" stroke="#38bdf8" stroke-width="2"/>
+  <rect x="652" y="104" width="584" height="46" rx="14" fill="#132944"/>
+  <text x="676" y="134" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="16" font-weight="700">DICOM · IMAGES, WORKLISTS &amp; METADATA TAGS</text>
+
+  <text x="676" y="182" fill="#e2e8f0" font-family="sans-serif" font-size="15" font-weight="700">Binary Image + Header Tags Over TCP Ports 104 / 105 / 11112</text>
+
+  <rect x="676" y="200" width="536" height="126" rx="10" fill="#060b14" stroke="#263a59"/>
+  <text x="692" y="228" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="700">(0008,0050)<tspan fill="#ffffff"> AccessionNumber  </tspan><tspan fill="#34d399">= "ACC-88412"  (Links to RIS)</tspan></text>
+  <text x="692" y="256" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="700">(0010,0020)<tspan fill="#ffffff"> PatientID (MRN)  </tspan><tspan fill="#34d399">= "MRN-492018" (Links Priors)</tspan></text>
+  <text x="692" y="284" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="700">(0008,0060)<tspan fill="#ffffff"> Modality         </tspan><tspan fill="#c4b5fd">= "CT" / "MR" / "XA" / "US"</tspan></text>
+  <text x="692" y="312" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="700">(0008,103E)<tspan fill="#ffffff"> SeriesDescription</tspan><tspan fill="#fbbf24">= "AXIAL 1.25MM" (Hanging Prot.)</tspan></text>
+
+  <text x="676" y="362" fill="#7dd3fc" font-family="monospace" font-size="14" font-weight="700">C-ECHO       <tspan fill="#e2e8f0" font-family="sans-serif" font-weight="400">  →  DICOM Ping (Tests AE Title + IP + Port)</tspan></text>
+  <text x="676" y="394" fill="#7dd3fc" font-family="monospace" font-size="14" font-weight="700">C-FIND (MWL) <tspan fill="#e2e8f0" font-family="sans-serif" font-weight="400">  →  Modality Pulls Scheduled Orders from Broker</tspan></text>
+  <text x="676" y="426" fill="#7dd3fc" font-family="monospace" font-size="14" font-weight="700">C-STORE      <tspan fill="#e2e8f0" font-family="sans-serif" font-weight="400">  →  Modality Pushes Images / Cine Loops to PACS</tspan></text>
+  <text x="676" y="466" fill="#94a3b8" font-family="sans-serif" font-size="13.5">CPACS Difference: <tspan fill="#c4b5fd" font-weight="700">Multi-frame XA/Echo Cine Loops</tspan> + <tspan fill="#ffffff" font-weight="700">DICOM SR (Hemodynamics)</tspan></text>
+</svg>

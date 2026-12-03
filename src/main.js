@@ -1,0 +1,971 @@
+import './styles.css';
+import {
+  GLOSSARY,
+  INTERVIEW_QUESTIONS,
+  LEARNING_STAGES,
+  NODES,
+  SCENARIOS,
+  STUDY_TEMPLATES,
+} from './data/pacsData.js';
+import { PacsScene } from './scene/PacsScene.js';
+import { initWorkstationModal } from './ui/workstationModal.js';
+import { initDicomInspectorModal } from './ui/dicomInspectorModal.js';
+import { initGuideModal } from './ui/guideModal.js';
+
+// Core DOM Elements
+const canvas = document.getElementById('scene-canvas');
+const labelsLayer = document.getElementById('labels-layer');
+const leftPanel = document.getElementById('left-panel');
+const leftEyebrow = document.getElementById('left-panel-eyebrow');
+const reopenLeftBtn = document.getElementById('btn-reopen-left');
+
+const inspectorPanel = document.getElementById('inspector-panel');
+const inspectorZone = document.getElementById('inspector-zone');
+const inspectorName = document.getElementById('inspector-name');
+const inspectorBody = document.getElementById('inspector-body');
+
+const consolePanel = document.getElementById('console-panel');
+const consoleLogEl = document.getElementById('console-log');
+const tickerPreview = document.getElementById('ticker-preview');
+const cameraDock = document.getElementById('camera-dock');
+const toggleConsoleBtn = document.getElementById('btn-toggle-console');
+
+const masteryText = document.getElementById('mastery-text');
+const welcomeCard = document.getElementById('welcome-card');
+const demoBanner = document.getElementById('demo-banner');
+const demoBannerText = document.getElementById('demo-banner-text');
+const autoDemoBtn = document.getElementById('btn-auto-demo');
+
+// Troubleshoot DOM
+const scenarioListEl = document.getElementById('scenario-list');
+const runbookCard = document.getElementById('runbook-card');
+const runbookSeverity = document.getElementById('runbook-severity');
+const runbookTicket = document.getElementById('runbook-ticket');
+const runbookTitle = document.getElementById('runbook-title');
+const runbookCaller = document.getElementById('runbook-caller');
+const runbookDesc = document.getElementById('runbook-desc');
+const runbookTriage = document.getElementById('runbook-triage');
+const runbookTriageChoices = document.getElementById('runbook-triage-choices');
+const runbookTriageFeedback = document.getElementById('runbook-triage-feedback');
+const runbookDiff = document.getElementById('runbook-diff');
+const runbookDiffTitle = document.getElementById('runbook-diff-title');
+const runbookDiffRows = document.getElementById('runbook-diff-rows');
+const runbookSteps = document.getElementById('runbook-steps');
+const runbookLesson = document.getElementById('runbook-lesson');
+const runbookActions = document.getElementById('runbook-actions');
+
+const globalStatusPill = document.getElementById('global-status-pill');
+const systemStatusDot = document.getElementById('system-status-dot');
+const kpiDicom = document.getElementById('kpi-dicom');
+const kpiHl7 = document.getElementById('kpi-hl7');
+const kpiStudies = document.getElementById('kpi-studies');
+const kpiExceptions = document.getElementById('kpi-exceptions');
+
+// App State
+let currentMode = 'learn';
+let activeStageIdx = 0;
+let activeScenarioId = 'normal';
+let diagCompleted = false;
+let fixCompleted = false;
+let activeLogFilter = 'all';
+let demoTimer = null;
+
+const PROGRESS_KEY = 'pacs_3d_progress_v1';
+function load3dProgress() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        stages: new Set(Array.isArray(p.stages) ? p.stages : []),
+        tickets: new Set(Array.isArray(p.tickets) ? p.tickets : []),
+      };
+    }
+  } catch {
+    // Ignore storage issues
+  }
+  return { stages: new Set(), tickets: new Set() };
+}
+
+const initialProg = load3dProgress();
+const visitedStages = initialProg.stages;
+const solvedTickets = initialProg.tickets;
+const allLogs = [];
+
+function save3dProgress() {
+  try {
+    localStorage.setItem(
+      PROGRESS_KEY,
+      JSON.stringify({ stages: Array.from(visitedStages), tickets: Array.from(solvedTickets) })
+    );
+  } catch {
+    // Ignore
+  }
+}
+
+function dismissWelcome() {
+  welcomeCard?.classList.add('hidden');
+}
+
+// Mastery Tracker (6 learn stages + 4 troubleshooting tickets = 10)
+function updateMastery() {
+  const total = visitedStages.size + solvedTickets.size;
+  masteryText.textContent = `${total} / 10 Mastered`;
+  save3dProgress();
+}
+
+// Console Telemetry Logger
+function nowTime() {
+  return new Date().toTimeString().slice(0, 8);
+}
+
+function pushLog(tag, msg) {
+  const entry = { time: nowTime(), tag, msg };
+  allLogs.unshift(entry);
+  if (allLogs.length > 80) allLogs.pop();
+  tickerPreview.textContent = `[${tag}] ${msg}`;
+  renderLogs();
+}
+
+function renderLogs() {
+  const filtered =
+    activeLogFilter === 'all'
+      ? allLogs
+      : allLogs.filter((l) => l.tag === activeLogFilter);
+
+  consoleLogEl.innerHTML = filtered
+    .slice(0, 35)
+    .map(
+      (l) => `
+      <div class="log-line">
+        <span class="log-time">[${l.time}]</span>
+        <span class="log-tag ${l.tag}">${l.tag}</span>
+        <span class="log-msg">${l.msg}</span>
+      </div>`
+    )
+    .join('');
+}
+
+// Initialize 3D Scene
+const pacsScene = new PacsScene(canvas, labelsLayer, {
+  onNodeSelect: (nodeConfig) => openInspector(nodeConfig),
+});
+
+// Initialize Diagnostic Reading Workstation Modal
+const workstationModal = initWorkstationModal({
+  onSignReport: (reportTag) => {
+    pushLog('HL7', reportTag);
+    pacsScene.fireStudyBurst('ws-ris', 'hl7', () => {
+      pushLog('HL7', 'EHR/RIS ACK (AA) received — Order status updated to FINAL.');
+    });
+  },
+  onFilterChange: (filterLabel) => {
+    pushLog('DICOM', `RAD-WS-014 Exam Filter switched -> "${filterLabel}" (Hanging Protocol refreshed).`);
+  },
+});
+
+// Initialize Client-Side DICOM Part-10 Tag Inspector Modal
+const dicomModal = initDicomInspectorModal({
+  onLog: (tag, msg) => pushLog(tag, msg),
+});
+
+// Initialize Illustrated Process Guide Modal
+const guideModal = initGuideModal();
+
+// =========================================================
+// MODE SWITCHING (LEARN / TROUBLESHOOT / INTERVIEW PREP)
+// =========================================================
+const MODE_META = {
+  learn: { view: 'view-learn', eyebrow: 'INTERACTIVE LEARNING TRACK' },
+  troubleshoot: { view: 'view-troubleshoot', eyebrow: 'PACS ADMIN TICKET LAB' },
+  interview: { view: 'view-interview', eyebrow: 'EISENHOWER PACS ADMIN I PREP' },
+};
+
+function setMode(mode) {
+  dismissWelcome();
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+  Object.entries(MODE_META).forEach(([k, meta]) => {
+    document.getElementById(meta.view).classList.toggle('hidden', k !== mode);
+  });
+  leftEyebrow.textContent = MODE_META[mode].eyebrow;
+
+  // Ensure left panel is open when switching modes
+  leftPanel.classList.remove('collapsed');
+  reopenLeftBtn.classList.add('hidden');
+  cameraDock.classList.remove('panel-closed');
+  pacsScene.setLeftInset(438);
+
+  if (mode === 'learn') {
+    if (activeScenarioId !== 'normal') {
+      resetScenarioQuietly();
+    }
+    selectLearnStage(activeStageIdx, true);
+  } else if (mode === 'troubleshoot') {
+    stopAutoDemo();
+    pacsScene.clearFocusHighlight();
+    pacsScene.setCameraPreset('overview');
+    updateCameraPresetHighlight('overview');
+  } else if (mode === 'interview') {
+    stopAutoDemo();
+    if (activeScenarioId !== 'normal') {
+      resetScenarioQuietly();
+    }
+    pacsScene.clearFocusHighlight();
+    pacsScene.setCameraPreset('overview');
+    updateCameraPresetHighlight('overview');
+  }
+}
+
+document.querySelectorAll('.mode-tab').forEach((btn) => {
+  btn.addEventListener('click', () => setMode(btn.dataset.mode));
+});
+
+// Collapse / Reopen Left Panel
+document.getElementById('btn-collapse-left').addEventListener('click', () => {
+  leftPanel.classList.add('collapsed');
+  reopenLeftBtn.classList.remove('hidden');
+  cameraDock.classList.add('panel-closed');
+  pacsScene.setLeftInset(0);
+});
+
+reopenLeftBtn.addEventListener('click', () => {
+  dismissWelcome();
+  leftPanel.classList.remove('collapsed');
+  reopenLeftBtn.classList.add('hidden');
+  cameraDock.classList.remove('panel-closed');
+  pacsScene.setLeftInset(438);
+  document.querySelectorAll('.mode-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.mode === currentMode);
+  });
+});
+
+// Welcome Showcase Buttons
+document.getElementById('btn-dismiss-welcome')?.addEventListener('click', dismissWelcome);
+document.getElementById('btn-welcome-demo')?.addEventListener('click', () => {
+  dismissWelcome();
+  startAutoDemo();
+});
+document.getElementById('btn-welcome-learn')?.addEventListener('click', () => setMode('learn'));
+document.getElementById('btn-welcome-lab')?.addEventListener('click', () => setMode('troubleshoot'));
+
+// =========================================================
+// MODE 1: LEARN PACS (6-STAGE LIFECYCLE + ANALOGIES + QUIZ + GLOSSARY)
+// =========================================================
+const stepperEl = document.getElementById('learn-stepper');
+const learnTime = document.getElementById('learn-time');
+const learnBadge = document.getElementById('learn-badge');
+const learnTitle = document.getElementById('learn-title');
+const learnAnalogy = document.getElementById('learn-analogy');
+const learnSummary = document.getElementById('learn-summary');
+const learnFailBox = document.getElementById('learn-fail-box');
+const learnFailText = document.getElementById('learn-fail-text');
+const previewFailBtn = document.getElementById('btn-preview-fail');
+const learnCodeTitle = document.getElementById('learn-code-title');
+const learnCodeLines = document.getElementById('learn-code-lines');
+const learnCodeExplainer = document.getElementById('learn-code-explainer');
+const learnTakeaways = document.getElementById('learn-takeaways');
+const learnQuizQ = document.getElementById('learn-quiz-q');
+const learnQuizOptions = document.getElementById('learn-quiz-options');
+const learnQuizFeedback = document.getElementById('learn-quiz-feedback');
+const learnQaQ = document.getElementById('learn-qa-q');
+const learnQaA = document.getElementById('learn-qa-a');
+const toggleStageQaBtn = document.getElementById('btn-toggle-stage-qa');
+const learnStageCounter = document.getElementById('learn-stage-counter');
+
+let activeStageSubTab = 'overview';
+let failPreviewActive = false;
+
+function setStageSubTab(tabName) {
+  activeStageSubTab = tabName;
+  document.querySelectorAll('.stage-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.stagetab === tabName);
+  });
+  ['overview', 'decode', 'quiz'].forEach((k) => {
+    document.getElementById(`stage-panel-${k}`)?.classList.toggle('hidden', k !== tabName);
+  });
+}
+
+document.querySelectorAll('.stage-tab').forEach((btn) => {
+  btn.addEventListener('click', () => setStageSubTab(btn.dataset.stagetab));
+});
+
+function clearFailPreview(st) {
+  failPreviewActive = false;
+  learnFailBox.classList.add('hidden');
+  previewFailBtn.classList.remove('active-fail');
+  previewFailBtn.textContent = '⚡ Test Failure in 3D';
+  if (st) {
+    pacsScene.applyScenarioVisuals({ ...SCENARIOS[0], focusCamera: null });
+    pacsScene.setFocusHighlight(st.highlightNodes, st.highlightLinks);
+  }
+}
+
+function renderStepper() {
+  stepperEl.innerHTML = LEARNING_STAGES.map((st, idx) => {
+    const isActive = idx === activeStageIdx;
+    const isVisited = visitedStages.has(idx);
+    const shortLbl = st.shortTitle.split('. ')[1].split(' ')[0];
+    return `
+      <button class="step-pill ${isActive ? 'active' : ''} ${isVisited && !isActive ? 'visited' : ''}" data-stage="${idx}">
+        <span><strong class="step-num">${st.step}</strong>${shortLbl}</span>
+        ${isVisited ? '<span class="step-check">✓</span>' : ''}
+      </button>`;
+  }).join('');
+
+  stepperEl.querySelectorAll('.step-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stopAutoDemo();
+      selectLearnStage(Number(btn.dataset.stage), true);
+    });
+  });
+}
+
+function selectLearnStage(idx, animateScene = true) {
+  activeStageIdx = (idx + LEARNING_STAGES.length) % LEARNING_STAGES.length;
+  visitedStages.add(activeStageIdx);
+  updateMastery();
+  renderStepper();
+
+  const st = LEARNING_STAGES[activeStageIdx];
+  clearFailPreview(null);
+  setStageSubTab('overview');
+
+  learnTime.textContent = st.timeLabel;
+  learnBadge.textContent = st.protocolBadge;
+  learnBadge.className = `tag ${st.protocolType}`;
+  learnTitle.textContent = st.title;
+  learnAnalogy.textContent = st.analogy;
+  learnSummary.textContent = st.summary;
+  learnFailText.textContent = st.failurePreview;
+  learnStageCounter.textContent = `${st.step} / ${LEARNING_STAGES.length}`;
+
+  // Interactive Protocol Code Dissector
+  learnCodeTitle.textContent = st.codeTitle;
+  learnCodeLines.innerHTML = st.codeLines
+    .map(
+      (line, i) => `
+      <div class="code-line ${i === 0 ? 'active' : ''}" data-idx="${i}">
+        <span class="code-seg">${line.seg}</span>${line.text}
+      </div>`
+    )
+    .join('');
+  learnCodeExplainer.innerHTML = `<strong>Decoded:</strong> ${st.codeLines[0].note}`;
+
+  learnCodeLines.querySelectorAll('.code-line').forEach((row) => {
+    const activateRow = () => {
+      learnCodeLines.querySelectorAll('.code-line').forEach((r) => r.classList.remove('active'));
+      row.classList.add('active');
+      learnCodeExplainer.innerHTML = `<strong>Decoded:</strong> ${st.codeLines[Number(row.dataset.idx)].note}`;
+    };
+    row.addEventListener('mouseenter', activateRow);
+    row.addEventListener('click', activateRow);
+  });
+
+  // Takeaways
+  learnTakeaways.innerHTML = st.keyTakeaways.map((t) => `<li>${t}</li>`).join('');
+
+  // Mini Knowledge Check Quiz (Deterministically rotated order)
+  learnQuizQ.textContent = st.quiz.q;
+  learnQuizFeedback.classList.add('hidden');
+  const rot = activeStageIdx % st.quiz.options.length;
+  const orderedOpts = st.quiz.options.map((_, i) => st.quiz.options[(i + rot) % st.quiz.options.length]);
+  learnQuizOptions.innerHTML = orderedOpts
+    .map((o, i) => `<button class="quiz-opt" data-qidx="${i}">${o.text}</button>`)
+    .join('');
+  learnQuizOptions.querySelectorAll('.quiz-opt').forEach((optBtn) => {
+    optBtn.addEventListener('click', () => {
+      const opt = orderedOpts[Number(optBtn.dataset.qidx)];
+      learnQuizOptions.querySelectorAll('.quiz-opt').forEach((b) => b.classList.remove('right', 'wrong'));
+      optBtn.classList.add(opt.ok ? 'right' : 'wrong');
+      learnQuizFeedback.classList.remove('hidden', 'right', 'wrong');
+      learnQuizFeedback.classList.add(opt.ok ? 'right' : 'wrong');
+      learnQuizFeedback.textContent = `${opt.ok ? '✓ ' : '✕ '}${opt.why}`;
+    });
+  });
+
+  // Interviewer Callout
+  learnQaQ.textContent = st.interviewQ;
+  learnQaA.textContent = st.interviewA;
+  learnQaA.classList.add('hidden');
+  toggleStageQaBtn.textContent = 'Show Answer';
+
+  if (animateScene) {
+    pacsScene.applyScenarioVisuals({ ...SCENARIOS[0], focusCamera: null });
+    pacsScene.setCameraPreset(st.camera);
+    updateCameraPresetHighlight(st.camera);
+    pacsScene.setFocusHighlight(st.highlightNodes, st.highlightLinks);
+    if (st.burstLink) {
+      pacsScene.fireStudyBurst(st.burstLink, st.protocolType);
+      setTimeout(() => pacsScene.fireStudyBurst(st.burstLink, st.protocolType), 600);
+    }
+    pushLog(st.protocolType === 'hl7' ? 'HL7' : st.protocolType === 'cpacs' ? 'CPACS' : 'DICOM', `Learn Stage ${st.step}/6: ${st.title}`);
+  }
+}
+
+previewFailBtn.addEventListener('click', () => {
+  const st = LEARNING_STAGES[activeStageIdx];
+  if (failPreviewActive) {
+    clearFailPreview(st);
+    pushLog('ADMIN', `Restored healthy flow for Stage ${st.step}.`);
+    return;
+  }
+  failPreviewActive = true;
+  learnFailBox.classList.remove('hidden');
+  previewFailBtn.classList.add('active-fail');
+  previewFailBtn.textContent = '✓ Restore Normal Flow';
+  pacsScene.applyScenarioVisuals({
+    faultNodes: [st.highlightNodes[0]],
+    warnNodes: st.highlightNodes.slice(1),
+    faultLinks: [st.burstLink || st.highlightLinks[0]],
+    warnLinks: [],
+    focusCamera: st.camera,
+  });
+  pushLog('ALERT', `Failure Preview (Stage ${st.step}): ${st.failurePreview}`);
+});
+
+toggleStageQaBtn.addEventListener('click', () => {
+  const hidden = learnQaA.classList.toggle('hidden');
+  toggleStageQaBtn.textContent = hidden ? 'Show Answer' : 'Hide Answer';
+});
+
+document.getElementById('btn-prev-stage').addEventListener('click', () => {
+  stopAutoDemo();
+  selectLearnStage(activeStageIdx - 1, true);
+});
+
+document.getElementById('btn-next-stage').addEventListener('click', () => {
+  stopAutoDemo();
+  selectLearnStage(activeStageIdx + 1, true);
+});
+
+document.getElementById('btn-replay-stage').addEventListener('click', () => {
+  const st = LEARNING_STAGES[activeStageIdx];
+  if (failPreviewActive) clearFailPreview(st);
+  pacsScene.setCameraPreset(st.camera);
+  st.highlightLinks.forEach((lnk, i) => {
+    setTimeout(() => pacsScene.fireStudyBurst(lnk, st.protocolType), i * 260);
+  });
+});
+
+// Learn Sub-Tabs (Tour vs Glossary)
+document.querySelectorAll('.sub-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.learntab;
+    document.querySelectorAll('.sub-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.getElementById('learn-tour-pane').classList.toggle('hidden', tab !== 'tour');
+    document.getElementById('learn-glossary-pane').classList.toggle('hidden', tab !== 'glossary');
+  });
+});
+
+// Searchable Glossary
+const glossaryListEl = document.getElementById('glossary-list');
+const glossarySearchEl = document.getElementById('glossary-search');
+
+function renderGlossary(filter = '') {
+  const q = filter.toLowerCase().trim();
+  const rows = GLOSSARY.filter((g) => !q || `${g.term} ${g.full} ${g.def}`.toLowerCase().includes(q));
+  glossaryListEl.innerHTML = rows.length
+    ? rows
+        .map(
+          (g) => `
+      <div class="glossary-item">
+        <div class="glossary-head">
+          <span class="glossary-term">${g.term}</span>
+          <span class="glossary-full">${g.full}</span>
+        </div>
+        <p class="glossary-def">${g.def}</p>
+      </div>`
+        )
+        .join('')
+    : `<p class="muted-hint">No glossary terms match "${filter}".</p>`;
+}
+renderGlossary();
+glossarySearchEl?.addEventListener('input', (e) => renderGlossary(e.target.value));
+
+// =========================================================
+// 60-SECOND CINEMATIC AUTO-DEMO (FOR INTERVIEWERS)
+// =========================================================
+function startAutoDemo() {
+  if (demoTimer) {
+    stopAutoDemo();
+    return;
+  }
+  setMode('learn');
+  // Switch to tour tab if glossary was open
+  document.querySelector('[data-learntab="tour"]').click();
+  demoBanner.classList.remove('hidden');
+  autoDemoBtn.textContent = '■ Stop Demo';
+
+  let step = 0;
+  const runDemoStep = () => {
+    const st = LEARNING_STAGES[step];
+    demoBannerText.textContent = `Guided PACS Architecture Demo — Stage ${step + 1}/6: ${st.shortTitle.slice(3)}`;
+    selectLearnStage(step, true);
+    step++;
+    if (step >= LEARNING_STAGES.length) {
+      demoTimer = setTimeout(() => {
+        pacsScene.clearFocusHighlight();
+        pacsScene.setCameraPreset('overview');
+        updateCameraPresetHighlight('overview');
+        stopAutoDemo();
+        pushLog('ADMIN', '60-Second Guided PACS Demo complete — try Troubleshoot Lab or Reading Workstation!');
+      }, 9000);
+    } else {
+      demoTimer = setTimeout(runDemoStep, 9000);
+    }
+  };
+  runDemoStep();
+}
+
+function stopAutoDemo() {
+  if (demoTimer) {
+    clearTimeout(demoTimer);
+    demoTimer = null;
+  }
+  demoBanner.classList.add('hidden');
+  autoDemoBtn.textContent = '▶ 60s Demo';
+}
+
+autoDemoBtn.addEventListener('click', startAutoDemo);
+document.getElementById('btn-stop-demo').addEventListener('click', stopAutoDemo);
+
+// =========================================================
+// MODE 2: TROUBLESHOOT LAB & STUDY TRACER
+// =========================================================
+function resetScenarioQuietly() {
+  activeScenarioId = 'normal';
+  diagCompleted = false;
+  fixCompleted = false;
+  pacsScene.applyScenarioVisuals({ ...SCENARIOS[0], focusCamera: null });
+  updateKpis(SCENARIOS[0], false);
+  renderScenarioList();
+  runbookCard.classList.add('hidden');
+}
+
+function updateKpis(scenario, resolved = false) {
+  const k = resolved ? SCENARIOS[0].kpis : scenario.kpis;
+  kpiDicom.textContent = k.dicom;
+  kpiHl7.textContent = k.hl7;
+  kpiStudies.textContent = k.studies;
+  kpiExceptions.textContent = k.exceptions;
+
+  kpiDicom.className = `kpi-value ${!resolved && scenario.severity !== 'normal' ? 'amber' : 'cyan'}`;
+  kpiHl7.className = `kpi-value ${!resolved && k.hl7 !== '0 Pending' ? 'red' : 'emerald'}`;
+  kpiExceptions.className = `kpi-value ${!resolved && k.exceptions !== '0' ? 'red' : ''}`;
+
+  if (resolved || scenario.severity === 'normal') {
+    globalStatusPill.textContent = 'ALL SYSTEMS NOMINAL';
+    globalStatusPill.className = 'status-pill healthy';
+    systemStatusDot.classList.remove('alert');
+  } else if (scenario.severity === 'p1') {
+    globalStatusPill.textContent = `${scenario.ticket} · P1 ACTIVE`;
+    globalStatusPill.className = 'status-pill fault';
+    systemStatusDot.classList.add('alert');
+  } else {
+    globalStatusPill.textContent = `${scenario.ticket} · P2 ACTIVE`;
+    globalStatusPill.className = 'status-pill warn';
+    systemStatusDot.classList.add('alert');
+  }
+}
+
+function renderScenarioList() {
+  const tickets = SCENARIOS.filter((s) => s.id !== 'normal');
+  scenarioListEl.innerHTML = tickets
+    .map((sc) => {
+      const isActive = sc.id === activeScenarioId;
+      const isSolved = solvedTickets.has(sc.id);
+      const stateCls = isActive
+        ? sc.severity === 'p1'
+          ? 'active fault'
+          : 'active warn'
+        : isSolved
+        ? 'solved'
+        : '';
+      return `
+      <button class="scenario-btn ${stateCls}" data-scenario="${sc.id}">
+        <div class="scenario-btn-top">
+          <span class="scenario-name">${sc.name}</span>
+          <span class="sev-badge ${isSolved ? 'solved' : sc.severity}">${isSolved ? '✓ SOLVED' : sc.severityLabel}</span>
+        </div>
+        <span class="scenario-sub">${sc.shortDesc}</span>
+      </button>`;
+    })
+    .join('');
+
+  scenarioListEl.querySelectorAll('.scenario-btn').forEach((btn) => {
+    btn.addEventListener('click', () => activateScenario(btn.dataset.scenario));
+  });
+}
+
+function renderRunbook(scenario) {
+  if (scenario.id === 'normal') {
+    runbookCard.classList.add('hidden');
+    return;
+  }
+
+  runbookCard.classList.remove('hidden');
+  runbookCard.classList.toggle('resolved', fixCompleted);
+  runbookSeverity.textContent = fixCompleted ? '✓ TICKET RESOLVED' : `${scenario.severityLabel} INCIDENT`;
+  runbookTicket.textContent = scenario.ticket;
+  runbookTitle.textContent = scenario.name;
+  runbookCaller.textContent = `Caller: ${scenario.caller}`;
+  runbookDesc.textContent = scenario.description;
+
+  // Interactive 3-Choice Clinical Triage before diagnosis completes
+  if (!diagCompleted && !fixCompleted && scenario.triageChoices) {
+    runbookTriage.classList.remove('hidden');
+    runbookTriageFeedback.classList.add('hidden');
+    // Deterministically rotate options so the correct answer isn't always first
+    const rot = SCENARIOS.findIndex((s) => s.id === scenario.id) % scenario.triageChoices.length;
+    const ordered = scenario.triageChoices.map((_, i) => scenario.triageChoices[(i + rot) % scenario.triageChoices.length]);
+
+    runbookTriageChoices.innerHTML = ordered
+      .map((ch, idx) => `<button class="triage-btn" data-tidx="${idx}">${ch.label}</button>`)
+      .join('');
+
+    runbookTriageChoices.querySelectorAll('.triage-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ch = ordered[Number(btn.dataset.tidx)];
+        runbookTriageFeedback.classList.remove('hidden', 'wrong', 'right');
+        if (ch.correct) {
+          btn.classList.add('right');
+          runbookTriageFeedback.classList.add('right');
+          runbookTriageFeedback.textContent = `✓ ${ch.feedback}`;
+          diagCompleted = true;
+          scenario.diagLogs.forEach((l, i) => setTimeout(() => pushLog(l.tag, l.msg), i * 280));
+          setTimeout(() => renderRunbook(scenario), 650);
+        } else {
+          btn.classList.add('wrong');
+          runbookTriageFeedback.classList.add('wrong');
+          runbookTriageFeedback.textContent = `✕ ${ch.feedback}`;
+          pushLog('ALERT', `Triage Warning: ${ch.feedback}`);
+        }
+      });
+    });
+  } else {
+    runbookTriage.classList.add('hidden');
+  }
+
+  // Show visual Config / Protocol Diff once diagnosed or fixed
+  if (diagCompleted || fixCompleted) {
+    runbookDiff.classList.remove('hidden');
+    runbookDiffTitle.textContent = scenario.diffTitle;
+    runbookDiffRows.innerHTML = scenario.diffRows
+      .map((row) => {
+        const val = fixCompleted ? row.good : row.bad;
+        const cls = row.match ? 'neutral' : fixCompleted ? 'good' : 'bad';
+        return `<div class="diff-row"><span class="diff-k">${row.field}</span><span class="diff-v ${cls}">${val}</span></div>`;
+      })
+      .join('');
+  } else {
+    runbookDiff.classList.add('hidden');
+  }
+
+  runbookSteps.innerHTML = scenario.diagnosticSteps
+    .map((step, idx) => {
+      const done = (idx < 2 && diagCompleted) || fixCompleted;
+      return `
+        <div class="runbook-step ${done ? 'done' : ''}">
+          <span class="step-mark">${done ? '✓' : `${idx + 1}.`}</span>
+          <span>${step}</span>
+        </div>`;
+    })
+    .join('');
+
+  if (fixCompleted && scenario.lesson) {
+    runbookLesson.classList.remove('hidden');
+    runbookLesson.innerHTML = `<strong>Key PACS Lesson:</strong> ${scenario.lesson}`;
+  } else {
+    runbookLesson.classList.add('hidden');
+  }
+
+  if (fixCompleted) {
+    runbookActions.innerHTML = `
+      <button class="action-btn ghost full-width" id="btn-runbook-normal">Close Ticket &amp; View Overview</button>
+    `;
+    document.getElementById('btn-runbook-normal').addEventListener('click', () => activateScenario('normal'));
+  } else if (!diagCompleted) {
+    runbookActions.innerHTML = `
+      <button class="action-btn ghost full-width" id="btn-run-diag">Skip Quiz · ${scenario.diagActionLabel}</button>
+    `;
+    document.getElementById('btn-run-diag').addEventListener('click', () => {
+      diagCompleted = true;
+      scenario.diagLogs.forEach((l, i) => setTimeout(() => pushLog(l.tag, l.msg), i * 300));
+      renderRunbook(scenario);
+    });
+  } else {
+    runbookActions.innerHTML = `
+      <button class="action-btn success full-width" id="btn-apply-fix">${scenario.fixActionLabel}</button>
+    `;
+    document.getElementById('btn-apply-fix').addEventListener('click', () => {
+      fixCompleted = true;
+      solvedTickets.add(scenario.id);
+      updateMastery();
+      scenario.fixLogs.forEach((l, i) => setTimeout(() => pushLog(l.tag, l.msg), i * 320));
+      pacsScene.applyScenarioVisuals({ ...SCENARIOS[0], focusCamera: null });
+      scenario.faultLinks.forEach((linkId) => pacsScene.fireStudyBurst(linkId, 'dicom'));
+      updateKpis(scenario, true);
+      renderScenarioList();
+      renderRunbook(scenario);
+    });
+  }
+}
+
+function activateScenario(id) {
+  const scenario = SCENARIOS.find((s) => s.id === id) || SCENARIOS[0];
+  activeScenarioId = scenario.id;
+  diagCompleted = false;
+  fixCompleted = false;
+
+  pacsScene.applyScenarioVisuals(scenario);
+  updateKpis(scenario, false);
+  renderScenarioList();
+  renderRunbook(scenario);
+  updateCameraPresetHighlight(scenario.focusCamera);
+
+  if (scenario.id === 'normal') {
+    pushLog('ADMIN', 'System reset to healthy baseline — all DICOM, HL7 & CPACS conduits nominal.');
+  } else {
+    pushLog('ALERT', `[${scenario.ticket}] ${scenario.name} — ${scenario.shortDesc}`);
+  }
+}
+
+document.getElementById('btn-reset-normal').addEventListener('click', () => activateScenario('normal'));
+
+// Live Study Tracer
+function traceStudy(studyKey) {
+  const study = STUDY_TEMPLATES[studyKey];
+  if (!study) return;
+  if (activeScenarioId !== 'normal' && !fixCompleted) {
+    activateScenario('normal');
+  }
+  pushLog('ADMIN', `=== Tracing Study: ${study.title} (${study.accession} · ${study.slices}) ===`);
+  pacsScene.setCameraPreset('overview');
+  updateCameraPresetHighlight('overview');
+
+  const runStep = (index) => {
+    if (index >= study.steps.length) {
+      pushLog('ADMIN', `=== Study Complete: ${study.accession} finalized and visible in EHR ===`);
+      return;
+    }
+    const st = study.steps[index];
+    pushLog(st.tag, st.msg);
+    const burstProto = st.tag === 'HL7' ? 'hl7' : st.tag === 'CPACS' ? 'cpacs' : 'dicom';
+    pacsScene.fireStudyBurst(st.link, burstProto, () => {
+      setTimeout(() => runStep(index + 1), 220);
+    });
+  };
+  runStep(0);
+}
+
+document.querySelectorAll('.study-btn').forEach((btn) => {
+  btn.addEventListener('click', () => traceStudy(btn.dataset.study));
+});
+
+// =========================================================
+// MODE 3: INTERVIEW PREP DECK
+// =========================================================
+const interviewListEl = document.getElementById('interview-list');
+
+interviewListEl.innerHTML = INTERVIEW_QUESTIONS.map(
+  (item, idx) => `
+  <div class="iq-card" data-iq="${idx}">
+    <span class="iq-cat">${item.category}</span>
+    <p class="iq-q">${item.question}</p>
+    <div class="iq-actions">
+      <button class="mini-pill-btn btn-iq-3d" data-iq="${idx}">🎯 Show in 3D</button>
+      <button class="mini-pill-btn btn-iq-ans" data-iq="${idx}">Reveal Strong Answer</button>
+    </div>
+    <div class="iq-a hidden" id="iq-ans-${idx}">${item.answer}</div>
+  </div>`
+).join('');
+
+interviewListEl.querySelectorAll('.btn-iq-3d').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.dataset.iq);
+    const item = INTERVIEW_QUESTIONS[idx];
+    interviewListEl.querySelectorAll('.iq-card').forEach((c, i) => c.classList.toggle('active', i === idx));
+    pacsScene.setCameraPreset(item.camera);
+    updateCameraPresetHighlight(item.camera);
+    pacsScene.setFocusHighlight(item.highlightNodes, item.highlightLinks);
+    item.highlightLinks.forEach((lnk, i) => setTimeout(() => pacsScene.fireStudyBurst(lnk, 'dicom'), i * 250));
+  });
+});
+
+interviewListEl.querySelectorAll('.btn-iq-ans').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.dataset.iq);
+    const ansEl = document.getElementById(`iq-ans-${idx}`);
+    const hidden = ansEl.classList.toggle('hidden');
+    btn.textContent = hidden ? 'Reveal Strong Answer' : 'Hide Answer';
+  });
+});
+
+// =========================================================
+// NODE INSPECTOR (RIGHT DRAWER)
+// =========================================================
+function openInspector(node) {
+  dismissWelcome();
+  inspectorPanel.classList.remove('collapsed');
+  inspectorZone.textContent = node.zone;
+  inspectorName.textContent = node.name;
+
+  const specRows = Object.entries(node.specs)
+    .map(([k, v]) => `<span class="spec-k">${k}</span><span class="spec-v">${v}</span>`)
+    .join('');
+
+  const checkpoints = node.checkpoints.map((c) => `<li>${c}</li>`).join('');
+
+  const extraBtn =
+    node.id === 'workstation'
+      ? `<button class="action-btn primary full-width" id="insp-open-ws">⊞ Open Hanging Protocol &amp; Dictation View</button>`
+      : node.id === 'ct' || node.id === 'mri' || node.id === 'xray' || node.id === 'cath'
+      ? `<button class="action-btn ghost full-width" id="insp-echo-btn">⚡ Run DICOM C-ECHO Connectivity Test</button>`
+      : '';
+
+  inspectorBody.innerHTML = `
+    <div class="spec-table">${specRows}</div>
+    <p class="inspector-desc">${node.description}</p>
+    <div>
+      <span class="block-label" style="margin-bottom:6px;">PACS ADMIN CHECKPOINTS</span>
+      <ul class="checkpoint-list">${checkpoints}</ul>
+    </div>
+    ${extraBtn}
+  `;
+
+  const wsBtn = document.getElementById('insp-open-ws');
+  if (wsBtn) wsBtn.addEventListener('click', () => workstationModal.open());
+
+  const echoBtn = document.getElementById('insp-echo-btn');
+  if (echoBtn) {
+    echoBtn.addEventListener('click', () => {
+      const ae = node.specs['AE Title'];
+      const isFaulted = activeScenarioId === 'ae-mismatch' && node.id === 'ct' && !fixCompleted;
+      if (isFaulted) {
+        pushLog('ALERT', `C-ECHO FAILED: ${ae} -> PACS_PRO:104 (Called AE Title Rejected)`);
+      } else {
+        const target = node.protocol === 'cpacs' ? 'CPACS_CORE:11112' : 'PACS_PROD:104';
+        pushLog(node.protocol === 'cpacs' ? 'CPACS' : 'DICOM', `C-ECHO ${ae} -> ${target} [0x0000 SUCCESS · 9ms]`);
+        pacsScene.fireStudyBurst(`${node.id}-pacs`, node.protocol);
+      }
+    });
+  }
+}
+
+document.getElementById('btn-close-inspector').addEventListener('click', () => {
+  inspectorPanel.classList.add('collapsed');
+  pacsScene.clearSelection();
+});
+
+// =========================================================
+// CAMERA DOCK & COLLAPSIBLE PROTOCOL CONSOLE
+// =========================================================
+function updateCameraPresetHighlight(preset) {
+  document.querySelectorAll('.cam-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cam === preset);
+  });
+}
+
+document.querySelectorAll('.cam-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    stopAutoDemo();
+    const cam = btn.dataset.cam;
+    pacsScene.setCameraPreset(cam);
+    updateCameraPresetHighlight(cam);
+  });
+});
+
+function toggleConsole() {
+  const isMin = consolePanel.classList.toggle('minimized');
+  cameraDock.classList.toggle('shifted', !isMin);
+  leftPanel.classList.toggle('console-open', !isMin);
+  inspectorPanel.classList.toggle('console-open', !isMin);
+  toggleConsoleBtn.textContent = isMin ? '▴ Console' : '▾ Hide';
+}
+
+document.getElementById('console-header-bar').addEventListener('click', (e) => {
+  if (e.target.closest('.console-filter')) return;
+  toggleConsole();
+});
+
+document.querySelectorAll('.console-filter').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    activeLogFilter = btn.dataset.filter;
+    document.querySelectorAll('.console-filter').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (consolePanel.classList.contains('minimized')) {
+      toggleConsole();
+    }
+    renderLogs();
+  });
+});
+
+// Gentle Ambient Telemetry
+const AMBIENT_LOGS = [
+  ['DICOM', 'C-ECHO keepalive CT_ER_01 -> PACS_PROD:104 [0x0000 OK · 8ms]'],
+  ['HL7', 'ADT^A08 Patient Demographics synced -> MWL_BROKER_01 (AA ACK)'],
+  ['DICOM', 'C-FIND MWL poll from MR_3T_02 (6 scheduled exams returned)'],
+  ['CPACS', 'C-STORE CARD_CATH_01 -> CPACS_CORE:11112 (Echo cine loop verified)'],
+  ['DICOM', 'VNA Tier-2 Replication check: 100% studies archived (0 pending)'],
+  ['HL7', 'ORU^R01 Finalized report delivered -> EHR/RIS (Radiant)'],
+];
+let ambientIdx = 0;
+setInterval(() => {
+  if (activeScenarioId === 'normal' || fixCompleted) {
+    const [tag, msg] = AMBIENT_LOGS[ambientIdx % AMBIENT_LOGS.length];
+    ambientIdx++;
+    pushLog(tag, msg);
+  }
+}, 5200);
+
+// Keyboard Shortcuts (Arrows in Learn Mode, 1-5 Camera Views, Esc to close modals)
+const CAM_KEYS = ['overview', 'modalities', 'integration', 'core', 'reading'];
+window.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable) return;
+
+  if (e.key === 'Escape') {
+    dismissWelcome();
+    workstationModal.close();
+    dicomModal.close();
+    guideModal.close();
+    inspectorPanel.classList.add('collapsed');
+    pacsScene.clearSelection();
+  } else if (currentMode === 'learn' && e.key === 'ArrowRight') {
+    stopAutoDemo();
+    selectLearnStage(activeStageIdx + 1, true);
+  } else if (currentMode === 'learn' && e.key === 'ArrowLeft') {
+    stopAutoDemo();
+    selectLearnStage(activeStageIdx - 1, true);
+  } else if (e.key >= '1' && e.key <= '5') {
+    const preset = CAM_KEYS[Number(e.key) - 1];
+    stopAutoDemo();
+    pacsScene.setCameraPreset(preset);
+    updateCameraPresetHighlight(preset);
+  }
+});
+
+// Boot Sequence: Open into full, unobstructed 3D Overview with Recruiter Showcase card
+const hadSavedProgress = visitedStages.size > 0 || solvedTickets.size > 0;
+renderScenarioList();
+updateKpis(SCENARIOS[0], false);
+const savedStagesSnapshot = new Set(visitedStages);
+selectLearnStage(0, false);
+if (!hadSavedProgress) {
+  visitedStages.clear();
+} else {
+  visitedStages.clear();
+  savedStagesSnapshot.forEach((s) => visitedStages.add(s));
+}
+updateMastery();
+renderStepper();
+pacsScene.clearFocusHighlight();
+pacsScene.setLeftInset(0);
+pacsScene.setCameraPreset('overview');
+pushLog('ADMIN', 'Enterprise PACS / RIS / CPACS 3D Visualizer ready — click "▶ Play 60s Demo", any 3D device, or choose a mode above.');
+
+window.__pacsNodes = NODES;
