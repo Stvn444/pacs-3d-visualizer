@@ -964,12 +964,13 @@ function renderProtocolsTab() {
 function renderShellTab() {
   const quickCmds = [
     'help',
+    'netstat -an',
     'echoscu -aet CT_ER_01 -aec PACS_PROD 10.42.8.100 104',
+    'dcmdump ACC-88412',
+    'hl7parse MSG-901',
     'findscu -mwl CT',
-    'hl7status',
     "sql SELECT * FROM studies WHERE priority='STAT'",
-    'sql SELECT * FROM exceptions',
-    'storescu MR_3T_02 PACS_PROD',
+    'ipconfig',
   ];
 
   mainPane.innerHTML = `

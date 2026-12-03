@@ -88,24 +88,30 @@ function load3dProgress() {
       return {
         stages: new Set(Array.isArray(p.stages) ? p.stages : []),
         tickets: new Set(Array.isArray(p.tickets) ? p.tickets : []),
+        confidentQs: new Set(Array.isArray(p.confidentQs) ? p.confidentQs : []),
       };
     }
   } catch {
     // Ignore storage issues
   }
-  return { stages: new Set(), tickets: new Set() };
+  return { stages: new Set(), tickets: new Set(), confidentQs: new Set() };
 }
 
 const initialProg = load3dProgress();
 const visitedStages = initialProg.stages;
 const solvedTickets = initialProg.tickets;
+const confidentQs = initialProg.confidentQs;
 const allLogs = [];
 
 function save3dProgress() {
   try {
     localStorage.setItem(
       PROGRESS_KEY,
-      JSON.stringify({ stages: Array.from(visitedStages), tickets: Array.from(solvedTickets) })
+      JSON.stringify({
+        stages: Array.from(visitedStages),
+        tickets: Array.from(solvedTickets),
+        confidentQs: Array.from(confidentQs),
+      })
     );
   } catch {
     // Ignore
@@ -279,6 +285,7 @@ const learnCodeTitle = document.getElementById('learn-code-title');
 const learnCodeLines = document.getElementById('learn-code-lines');
 const learnCodeExplainer = document.getElementById('learn-code-explainer');
 const learnTakeaways = document.getElementById('learn-takeaways');
+const learnDeepLink = document.getElementById('learn-deep-link');
 const learnQuizQ = document.getElementById('learn-quiz-q');
 const learnQuizOptions = document.getElementById('learn-quiz-options');
 const learnQuizFeedback = document.getElementById('learn-quiz-feedback');
@@ -376,8 +383,12 @@ function selectLearnStage(idx, animateScene = true) {
     row.addEventListener('click', activateRow);
   });
 
-  // Takeaways
+  // Takeaways + 1-click hands-on Admin Console deep-link
   learnTakeaways.innerHTML = st.keyTakeaways.map((t) => `<li>${t}</li>`).join('');
+  if (learnDeepLink && st.adminDeepLink) {
+    learnDeepLink.href = st.adminDeepLink;
+    learnDeepLink.textContent = `🖥️ ${st.adminDeepLabel}`;
+  }
 
   // Mini Knowledge Check Quiz (Deterministically rotated order)
   learnQuizQ.textContent = st.quiz.q;
@@ -747,10 +758,7 @@ function renderRunbook(scenario) {
       renderRunbook(scenario);
     });
   } else {
-    runbookActions.innerHTML = `
-      <button class="action-btn success full-width" id="btn-apply-fix">${scenario.fixActionLabel}</button>
-    `;
-    document.getElementById('btn-apply-fix').addEventListener('click', () => {
+    const completeFix = () => {
       fixCompleted = true;
       solvedTickets.add(scenario.id);
       updateMastery();
@@ -760,7 +768,54 @@ function renderRunbook(scenario) {
       updateKpis(scenario, true);
       renderScenarioList();
       renderRunbook(scenario);
-    });
+    };
+
+    if (scenario.interactiveFix) {
+      const fx = scenario.interactiveFix;
+      runbookActions.innerHTML = `
+        <div class="fix-input-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <label class="block-label" for="inp-live-fix">${fx.label}</label>
+            <button type="button" class="mini-pill-btn" id="btn-fix-hint">💡 Hint</button>
+          </div>
+          <input type="text" id="inp-live-fix" class="dicom-search mono" value="${fx.initial}" autocomplete="off" />
+          <div class="triage-feedback hidden" id="fix-val-msg"></div>
+          <button class="action-btn success full-width" id="btn-apply-fix">⚡ Test &amp; Apply Config Fix</button>
+        </div>
+      `;
+      const fixInput = document.getElementById('inp-live-fix');
+      const valMsg = document.getElementById('fix-val-msg');
+      document.getElementById('btn-fix-hint').addEventListener('click', () => {
+        valMsg.classList.remove('hidden', 'wrong', 'right');
+        valMsg.classList.add('right');
+        valMsg.textContent = `💡 Hint: ${fx.hint}`;
+      });
+      const attemptFix = () => {
+        const entered = fixInput.value.trim();
+        const isExact = scenario.id === 'hanging-protocol'
+          ? entered.toUpperCase().includes('*CHEST*')
+          : entered === fx.expected;
+        if (isExact) {
+          completeFix();
+        } else {
+          valMsg.classList.remove('hidden', 'right');
+          valMsg.classList.add('wrong');
+          valMsg.textContent = `✕ ${fx.errorMsg}`;
+          pushLog('ALERT', `Validation Failed ("${entered}"): ${fx.errorMsg}`);
+        }
+      };
+      document.getElementById('btn-apply-fix').addEventListener('click', attemptFix);
+      fixInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') attemptFix();
+      });
+      fixInput.focus();
+      fixInput.select();
+    } else {
+      runbookActions.innerHTML = `
+        <button class="action-btn success full-width" id="btn-apply-fix">${scenario.fixActionLabel}</button>
+      `;
+      document.getElementById('btn-apply-fix').addEventListener('click', completeFix);
+    }
   }
 }
 
@@ -845,43 +900,65 @@ document.querySelectorAll('.study-btn').forEach((btn) => {
 });
 
 // =========================================================
-// MODE 3: INTERVIEW PREP DECK
+// MODE 3: INTERVIEW PREP DECK (8 EISENHOWER QUESTIONS + CONFIDENCE TRACKER)
 // =========================================================
 const interviewListEl = document.getElementById('interview-list');
+const iqReadyPill = document.getElementById('iq-ready-pill');
 
-interviewListEl.innerHTML = INTERVIEW_QUESTIONS.map(
-  (item, idx) => `
-  <div class="iq-card" data-iq="${idx}">
-    <span class="iq-cat">${item.category}</span>
-    <p class="iq-q">${item.question}</p>
-    <div class="iq-actions">
-      <button class="mini-pill-btn btn-iq-3d" data-iq="${idx}">🎯 Show in 3D</button>
-      <button class="mini-pill-btn btn-iq-ans" data-iq="${idx}">Reveal Strong Answer</button>
-    </div>
-    <div class="iq-a hidden" id="iq-ans-${idx}">${item.answer}</div>
-  </div>`
-).join('');
+function renderInterviewDeck() {
+  if (iqReadyPill) {
+    iqReadyPill.textContent = `${confidentQs.size} / ${INTERVIEW_QUESTIONS.length} READY`;
+  }
+  interviewListEl.innerHTML = INTERVIEW_QUESTIONS.map((item, idx) => {
+    const isConfident = confidentQs.has(item.id);
+    return `
+    <div class="iq-card ${isConfident ? 'confident' : ''}" data-iq="${idx}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <span class="iq-cat">${item.category}</span>
+        ${isConfident ? '<span class="sev-badge solved">✓ CONFIDENT</span>' : ''}
+      </div>
+      <p class="iq-q">${item.question}</p>
+      <div class="iq-actions" style="flex-wrap:wrap;">
+        <button class="mini-pill-btn btn-iq-3d" data-iq="${idx}">🎯 Show in 3D</button>
+        <button class="mini-pill-btn btn-iq-ans" data-iq="${idx}">Reveal Answer</button>
+        <button class="mini-pill-btn btn-iq-conf" data-qid="${item.id}">${isConfident ? '✓ Ready' : 'Mark Ready'}</button>
+      </div>
+      <div class="iq-a hidden" id="iq-ans-${idx}">${item.answer}</div>
+    </div>`;
+  }).join('');
 
-interviewListEl.querySelectorAll('.btn-iq-3d').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const idx = Number(btn.dataset.iq);
-    const item = INTERVIEW_QUESTIONS[idx];
-    interviewListEl.querySelectorAll('.iq-card').forEach((c, i) => c.classList.toggle('active', i === idx));
-    pacsScene.setCameraPreset(item.camera);
-    updateCameraPresetHighlight(item.camera);
-    pacsScene.setFocusHighlight(item.highlightNodes, item.highlightLinks);
-    item.highlightLinks.forEach((lnk, i) => setTimeout(() => pacsScene.fireStudyBurst(lnk, 'dicom'), i * 250));
+  interviewListEl.querySelectorAll('.btn-iq-3d').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.iq);
+      const item = INTERVIEW_QUESTIONS[idx];
+      interviewListEl.querySelectorAll('.iq-card').forEach((c, i) => c.classList.toggle('active', i === idx));
+      pacsScene.setCameraPreset(item.camera);
+      updateCameraPresetHighlight(item.camera);
+      pacsScene.setFocusHighlight(item.highlightNodes, item.highlightLinks);
+      item.highlightLinks.forEach((lnk, i) => setTimeout(() => pacsScene.fireStudyBurst(lnk, 'dicom'), i * 250));
+    });
   });
-});
 
-interviewListEl.querySelectorAll('.btn-iq-ans').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const idx = Number(btn.dataset.iq);
-    const ansEl = document.getElementById(`iq-ans-${idx}`);
-    const hidden = ansEl.classList.toggle('hidden');
-    btn.textContent = hidden ? 'Reveal Strong Answer' : 'Hide Answer';
+  interviewListEl.querySelectorAll('.btn-iq-ans').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.iq);
+      const ansEl = document.getElementById(`iq-ans-${idx}`);
+      const hidden = ansEl.classList.toggle('hidden');
+      btn.textContent = hidden ? 'Reveal Answer' : 'Hide Answer';
+    });
   });
-});
+
+  interviewListEl.querySelectorAll('.btn-iq-conf').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const qid = btn.dataset.qid;
+      if (confidentQs.has(qid)) confidentQs.delete(qid);
+      else confidentQs.add(qid);
+      save3dProgress();
+      renderInterviewDeck();
+    });
+  });
+}
+renderInterviewDeck();
 
 // =========================================================
 // NODE INSPECTOR (RIGHT DRAWER)

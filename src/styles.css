@@ -2218,6 +2218,21 @@ html, body, #app {
 
 .trace-step.done .trace-num { color: var(--emerald); }
 
+.fix-input-box {
+  background: rgba(5, 11, 24, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  border-radius: 10px;
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.iq-card.confident {
+  border-color: rgba(52, 211, 153, 0.48);
+  background: rgba(16, 185, 129, 0.08);
+}
+
 @media (max-width: 1360px) {
   .brand-text p { display: none; }
   .top-actions { gap: 5px; }

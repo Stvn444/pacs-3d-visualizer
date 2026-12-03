@@ -538,6 +538,18 @@ export class PacsScene {
 
     const node = this.nodeMap.get(nodeId);
     if (node) {
+      // Visually spotlight this machine's direct inbound & outbound protocol wires!
+      const connectedLinks = [];
+      const connectedNodes = new Set([nodeId]);
+      this.linkMap.forEach((l, lid) => {
+        if (l.config.from === nodeId || l.config.to === nodeId) {
+          connectedLinks.push(lid);
+          connectedNodes.add(l.config.from);
+          connectedNodes.add(l.config.to);
+        }
+      });
+      this.setFocusHighlight(Array.from(connectedNodes), connectedLinks);
+
       const [x, y, z] = node.config.position;
       this.focusPoint([x + 3.2, y + 5.2, z + 7.2], [x, y + 1.2, z]);
       if (this.callbacks.onNodeSelect) {
@@ -549,6 +561,7 @@ export class PacsScene {
   clearSelection() {
     this.selectedNodeId = null;
     this.nodeMap.forEach((n) => n.labelEl.classList.remove('selected'));
+    this.clearFocusHighlight();
   }
 
   setCameraPreset(presetName) {

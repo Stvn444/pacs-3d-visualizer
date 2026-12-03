@@ -222,6 +222,8 @@ export const LEARNING_STAGES = [
     id: 'order',
     step: 1,
     timeLabel: '8:10 AM · ER Check-In',
+    adminDeepLink: './admin.html#hl7',
+    adminDeepLabel: 'Practice in HL7 Engine →',
     shortTitle: '1. Order (HL7)',
     title: 'Step 1 · Doctor Places an Imaging Order',
     protocolBadge: 'HL7 v2 · ORM^O01',
@@ -263,6 +265,8 @@ export const LEARNING_STAGES = [
     id: 'mwl',
     step: 2,
     timeLabel: '8:12 AM · CT Room',
+    adminDeepLink: './admin.html#hl7',
+    adminDeepLabel: 'Fix MWL Queue in Admin Console →',
     shortTitle: '2. Worklist (MWL)',
     title: 'Step 2 · Scanner Pulls the Worklist (MWL)',
     protocolBadge: 'DICOM MWL · Port 105',
@@ -304,6 +308,8 @@ export const LEARNING_STAGES = [
     id: 'acquire',
     step: 3,
     timeLabel: '8:15 AM · Scanning',
+    adminDeepLink: './admin.html#modalities',
+    adminDeepLabel: 'Configure AE Titles & C-ECHO →',
     shortTitle: '3. Send (C-STORE)',
     title: 'Step 3 · Scan Acquired & Pushed to PACS',
     protocolBadge: 'DICOM C-STORE · Port 104',
@@ -345,6 +351,8 @@ export const LEARNING_STAGES = [
     id: 'archive',
     step: 4,
     timeLabel: '8:16 AM · PACS Core',
+    adminDeepLink: './admin.html#exceptions',
+    adminDeepLabel: 'Reconcile Exception Queue →',
     shortTitle: '4. Archive & VNA',
     title: 'Step 4 · PACS Matches, Caches & Fetches Priors',
     protocolBadge: 'PACS / VNA · Exception Queue',
@@ -386,6 +394,8 @@ export const LEARNING_STAGES = [
     id: 'reading',
     step: 5,
     timeLabel: '8:18 AM · Reading Room',
+    adminDeepLink: './admin.html#protocols',
+    adminDeepLabel: 'Tune Hanging Protocols →',
     shortTitle: '5. Reading Room',
     title: 'Step 5 · Radiologist Opens Hanging Protocol',
     protocolBadge: 'Windows PC · Hanging Protocols',
@@ -427,6 +437,8 @@ export const LEARNING_STAGES = [
     id: 'report',
     step: 6,
     timeLabel: '8:24 AM · Signed Report',
+    adminDeepLink: './admin.html#studies',
+    adminDeepLabel: 'Sign a Live ORU Report →',
     shortTitle: '6. Report (ORU)',
     title: 'Step 6 · Dictation & Signed HL7 ORU Report',
     protocolBadge: 'Dictation · HL7 ORU^R01',
@@ -529,7 +541,37 @@ export const INTERVIEW_QUESTIONS = [
     highlightLinks: ['ct-pacs', 'pacs-ws', 'ws-ris'],
     question: 'You don’t have a formal PACS Administrator title yet—why should we hire you for PACS Administrator I?',
     answer:
-      'I bring the exact foundation you build a PACS Admin on: a local A.S. in IT from College of the Desert, Linux/SQL/Networking & Cybersecurity training, 6+ years of high-pressure troubleshooting and SOP training, and bilingual English/Spanish communication for the Coachella Valley. More importantly, I didn’t wait for the job to learn PACS—I built this interactive 3D PACS/RIS/CPACS architecture & troubleshooting simulator to master DICOM, HL7, MWL, Hanging Protocols, and CPACS workflows hands-on, and I’m committed to earning my DICOM/Radiant/Cupid certification within Year 1.',
+      'I bring the exact foundation you build a PACS Admin on: a local A.S. in IT from College of the Desert, Linux/SQL/Networking & Cybersecurity training, 6+ years of high-pressure troubleshooting and SOP training, and bilingual English/Spanish communication for the Coachella Valley. More importantly, I didn’t wait for the job to learn PACS—I built this interactive 3D PACS/RIS/CPACS architecture & Windows Admin simulator to master DICOM, HL7, MWL, Hanging Protocols, and CPACS workflows hands-on, and I’m committed to earning my DICOM/Radiant/Cupid certification within Year 1.',
+  },
+  {
+    id: 'q6',
+    category: 'On-Call · Escalation',
+    camera: 'modalities',
+    highlightNodes: ['ct', 'pacs'],
+    highlightLinks: ['ct-pacs'],
+    question: 'You get paged at 2:00 AM on-call for a STAT ER Trauma CT that isn’t showing up in PACS. What is your exact approach?',
+    answer:
+      '1) Prioritize patient care first—ask the ER CT tech if a backup route or local review can keep the trauma team unblocked while I troubleshoot. 2) VPN in immediately, run ping and DICOM C-ECHO (echoscu) to check AE Title/Port/IP, inspect the scanner send queue, and verify PACS Tier-1 cache & router services. 3) Once resolved, confirm the teleradiologist sees all slices and document the root cause for morning handoff. If it’s a hardware/vendor failure beyond PACS config, escalate promptly to vendor support or Tier-2 on-call.',
+  },
+  {
+    id: 'q7',
+    category: 'HIPAA · Patient Safety',
+    camera: 'core',
+    highlightNodes: ['pacs', 'xray'],
+    highlightLinks: ['xray-pacs', 'hl7-pacs'],
+    question: 'You discover an X-Ray was accidentally scanned and merged under the wrong patient’s chart. What do you do?',
+    answer:
+      'Act immediately with zero cover-up: verify the true patient’s identity using two identifiers (Name + DOB) with the technologist and ordering unit, split/move the misfiled study to the correct Accession # and MRN in PACS, confirm whether any report was dictated on the wrong chart (notify the radiologist/ordering clinician immediately if so), and log the event through the hospital’s HIPAA/safety incident reporting process—then gently coach the tech on using Modality Worklist to prevent recurrence.',
+  },
+  {
+    id: 'q8',
+    category: 'Staff Training · Soft Skills',
+    camera: 'reading',
+    highlightNodes: ['xray', 'workstation'],
+    highlightLinks: ['hl7-xray', 'pacs-ws'],
+    question: 'Part of PACS Administrator I is training clinical staff on application workflows. How would you coach busy technologists who keep bypassing Modality Worklist?',
+    answer:
+      'Lead with empathy, not blame—busy ICU/ER techs bypass MWL because they think free-typing is faster. I’d show them a 2-minute side-by-side comparison proving MWL actually saves clicks AND prevents the 15-minute delays caused when typos quarantine studies in the Exception Queue. I’d create a clear 1-page laminated quick-reference guide (and offer bilingual English/Spanish coaching when helpful), leveraging my 6+ years training teams on SOPs.',
   },
 ];
 
@@ -628,6 +670,13 @@ export const SCENARIOS = [
     description:
       '"Our STAT Stroke Head CT finished 4 minutes ago, but images are stuck in the scanner send queue after last night’s vendor update!"',
     diffTitle: 'DICOM Destination Config Diff (CT_ER_01)',
+    interactiveFix: {
+      label: 'Edit CT_ER_01 Called AE Title (Case-Sensitive):',
+      initial: 'PACS_PRO',
+      expected: 'PACS_PROD',
+      hint: 'Check the Enterprise PACS Radiology AE Title: PACS_PROD (missing the final "D").',
+      errorMsg: 'DICOM C-ECHO Rejected (Reason 7): Called AE Title must match "PACS_PROD" exactly (case-sensitive).',
+    },
     diffRows: [
       { field: 'Calling AE Title', bad: 'CT_ER_01', good: 'CT_ER_01', match: true },
       { field: 'Called AE Title', bad: 'PACS_PRO  ❌', good: 'PACS_PROD  ✓', match: false },
@@ -750,6 +799,13 @@ export const SCENARIOS = [
     description:
       '"The ICU portable chest X-ray was done 10 minutes ago, but the intensivist can’t see any images attached to the order in the EHR."',
     diffTitle: 'DICOM Header vs. RIS Order Comparison',
+    interactiveFix: {
+      label: 'Enter Verified RIS Accession # (0008,0050) to Reconcile:',
+      initial: '8850',
+      expected: 'ACC-88501',
+      hint: 'Match the active ICU order in RIS: ACC-88501.',
+      errorMsg: 'Reconciliation Failed: That Accession # does not match the active ICU RIS order (ACC-88501).',
+    },
     diffRows: [
       { field: '(0010,0020) MRN', bad: 'MRN-604912', good: 'MRN-604912', match: true },
       { field: '(0008,0050) Acc#', bad: '"8850" (Typo) ❌', good: '"ACC-88501" ✓', match: false },
@@ -811,6 +867,13 @@ export const SCENARIOS = [
     description:
       '"My CT Chest cases are opening in a messy 1x1 view without priors, and my dictation mic isn’t locking to the active Accession #."',
     diffTitle: 'Workstation Profile & Sync Diagnostics (RAD-WS-014)',
+    interactiveFix: {
+      label: 'Update Hanging Protocol Series Wildcard Match:',
+      initial: 'CHEST_EXACT_ONLY',
+      expected: '*CHEST*',
+      hint: 'Use a wildcard around CHEST (e.g., *CHEST*) so scanner naming variations still match.',
+      errorMsg: 'Protocol Test Failed: Rule must use a wildcard containing *CHEST* to match incoming CT Chest series.',
+    },
     diffRows: [
       { field: 'HP Series Match', bad: 'Exact "CHEST_STD" ❌', good: 'Wildcard "*CHEST*" ✓', match: false },
       { field: 'VNA Prior Prefetch', bad: 'Disabled ❌', good: '24-Mo Auto-Prefetch ✓', match: false },
@@ -872,6 +935,13 @@ export const SCENARIOS = [
     description:
       '"Our Left Heart Cath cine loops and Ejection Fraction (EF) measurements aren’t appearing in CPACS or Epic Cupid! The cardiologist is waiting to finalize the procedure."',
     diffTitle: 'Cardiology CPACS Destination & SR Config (CARD_CATH_01)',
+    interactiveFix: {
+      label: 'Set Cardiology CPACS TCP Port (CARD_CATH_01 -> CPACS_CORE):',
+      initial: '104',
+      expected: '11112',
+      hint: 'Radiology PACS listens on 104; Cardiology CPACS_CORE listens on Port 11112.',
+      errorMsg: 'C-ECHO Refused: CPACS_CORE is listening on Port 11112 (not Radiology Port 104).',
+    },
     diffRows: [
       { field: 'Called AE Title', bad: 'CPACS_CORE', good: 'CPACS_CORE', match: true },
       { field: 'CPACS TCP Port', bad: '104 (Wrong — Rad Port) ❌', good: '11112 (CPACS Port) ✓', match: false },

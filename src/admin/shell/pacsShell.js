@@ -9,14 +9,93 @@ export function executeShellCommand(rawInput, state, { logAudit, checkMissions }
   if (lower === 'help') {
     return {
       html: `<span class="term-ok">Available Windows PACS Administrator Commands:</span>
+  ipconfig                                   Show Windows PACS Admin workstation network/VLAN config
+  netstat -an                                Show active listening DICOM &amp; HL7 TCP ports (104/105/11112/6661)
   ping &lt;ip&gt;                                  Test TCP/IP reachability to a scanner or server
   echoscu -aet &lt;calling&gt; -aec &lt;called&gt; &lt;ip&gt; &lt;port&gt;  Run DICOM C-ECHO connectivity verification
   findscu -mwl [CT|MR|DX|XA|US]              Query DICOM Modality Worklist (MWL_BROKER_01:105)
   storescu &lt;callingAE&gt; &lt;calledAE&gt;            Simulate pushing a DICOM study to PACS/CPACS
+  dcmdump &lt;Accession#&gt;                       Dump real DICOM (Group,Element) tags for a live study
   hl7status                                  Display HL7 Interface Engine channel queues &amp; ACK state
-  sql &lt;query&gt;                                Query live PACS database (e.g., SELECT * FROM studies WHERE priority='STAT')
+  hl7parse [MSG-901|MSG-900|MSG-899]         Decode a raw HL7 v2 message segment-by-segment
+  sql &lt;query&gt;                                Query live PACS database (studies, exceptions, modalities)
   clear                                      Clear terminal output`,
     };
+  }
+
+  if (lower === 'ipconfig') {
+    return {
+      html: `<span class="term-ok">Windows IP Configuration — RAD-ADM-04 (Eisenhower Imaging VLAN)</span>
+  Ethernet adapter Hospital-Imaging-10GbE:
+    Connection-specific DNS Suffix  : emc.local
+    IPv4 Address. . . . . . . . . . : 10.42.20.44
+    Subnet Mask . . . . . . . . . . : 255.255.0.0
+    Default Gateway . . . . . . . . : 10.42.0.1
+    PACS Core Target  . . . . . . . : 10.42.8.100:104 (PACS_PROD)
+    CPACS Core Target . . . . . . . : 10.42.8.105:11112 (CPACS_CORE)`,
+    };
+  }
+
+  if (lower.startsWith('netstat')) {
+    const mwlChan = state.hl7Channels.find((c) => c.id === 'ch-orm');
+    const mwlState = mwlChan && mwlChan.status === 'BLOCKED' ? '<span class="term-err">CLOSE_WAIT (HUNG)</span>' : '<span class="term-ok">LISTENING</span>';
+    return {
+      html: `<span class="term-ok">Active Enterprise Imaging TCP Listeners (netstat -an):</span>
+  Proto  Local Address          Service                   State
+  TCP    10.42.8.100:104        PACS_PROD (DICOM)         <span class="term-ok">LISTENING</span>
+  TCP    10.42.8.105:11112      CPACS_CORE (Cardiology)   <span class="term-ok">LISTENING</span>
+  TCP    10.42.4.25:105         MWL_BROKER_01 (C-FIND)    ${mwlState}
+  TCP    10.42.4.25:6661        HL7_ORM_OUT (MLLP)        ${mwlState}
+  TCP    10.42.4.25:6668        HL7_ORU_REPORTS (MLLP)    <span class="term-ok">LISTENING</span>`,
+    };
+  }
+
+  if (lower.startsWith('dcmdump')) {
+    const acc = (cmd.split(/\s+/)[1] || 'ACC-88412').toUpperCase();
+    const st = state.studies.find((s) => s.accession.toUpperCase() === acc);
+    if (!st) {
+      return {
+        html: `<span class="term-err">dcmdump: Study "${acc}" not found in active Worklist.</span>
+<span class="term-warn">Try: dcmdump ACC-88412  or  dcmdump ACC-91024</span>`,
+      };
+    }
+    logAudit('CLI', 'INFO', `dcmdump inspected DICOM header tags for ${st.accession}.`);
+    return {
+      html: `<span class="term-ok"># Dicom-Data-Set (Explicit VR Little Endian) — ${st.accession}</span>
+(0008,0050) SH [${st.accession}]                  # AccessionNumber (Links to Epic)
+(0008,0060) CS [${st.modality}]                         # Modality
+(0008,1030) LO [${st.description}]
+(0008,103E) LO [${st.seriesDesc}]    # SeriesDescription (Hanging Protocol Key)
+(0010,0010) PN [${st.patient}]                  # PatientName
+(0010,0020) LO [${st.mrn}]                 # PatientID (MRN)
+(0010,0030) DA [${st.dob.replace(/-/g, '')}]                   # PatientBirthDate
+(0020,000D) UI [1.2.840.113619.2.55.${st.accession.replace(/\D/g, '')}]  # StudyInstanceUID`,
+    };
+  }
+
+  if (lower.startsWith('hl7parse')) {
+    const mid = (cmd.split(/\s+/)[1] || 'MSG-901').toUpperCase();
+    const msg = state.hl7Messages.find((m) => m.id.toUpperCase() === mid);
+    if (!msg) {
+      return { html: `<span class="term-err">hl7parse: Message "${mid}" not found. Try MSG-901, MSG-900, or MSG-899.</span>` };
+    }
+    const explains = {
+      MSH: 'Header (Sender, Receiver, Message Type)',
+      PID: 'Patient Demographics (MRN, Name, DOB, Sex)',
+      ORC: 'Common Order Control (New Order / STAT Priority)',
+      OBR: 'Order Request (Accession # & Exam Code / Status F=Final)',
+      OBX: 'Observation Text (Signed Physician Impression)',
+      EVN: 'Event Timestamp (ADT update trigger)',
+      PV1: 'Patient Visit Location (ER / ICU Bed)',
+    };
+    const decoded = msg.raw
+      .split('\n')
+      .map((line) => {
+        const seg = line.slice(0, 3);
+        return `  <span class="term-ok">${seg}</span> -> ${explains[seg] || 'HL7 Segment'}\n       ${line}`;
+      })
+      .join('\n');
+    return { html: `<span class="term-ok">Decoded HL7 v2 Message ${msg.id} (${msg.type} · ${msg.status}):</span>\n${decoded}` };
   }
 
   if (lower === 'clear') {
