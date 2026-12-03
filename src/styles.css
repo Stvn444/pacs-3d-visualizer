@@ -136,6 +136,28 @@ html, body, #app {
   font-weight: 500;
 }
 
+/* Floating Active Conduit Protocol Badges */
+.link-badge {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: rgba(6, 13, 27, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.link-badge.proto-hl7 { border-color: rgba(52, 211, 153, 0.6); color: #6ee7b7; }
+.link-badge.proto-cpacs { border-color: rgba(167, 139, 250, 0.65); color: #ddd6fe; }
+.link-badge.fault { border-color: var(--red); background: rgba(68, 12, 28, 0.94); color: #fecdd3; }
+.link-badge.warn { border-color: var(--amber); background: rgba(56, 36, 8, 0.94); color: #fde68a; }
+
 /* Top Floating Command Bar */
 .top-bar {
   position: fixed;

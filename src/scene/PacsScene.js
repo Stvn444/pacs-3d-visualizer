@@ -262,7 +262,7 @@ export class PacsScene {
       const plateMat = new THREE.MeshBasicMaterial({
         color: z.color,
         transparent: true,
-        opacity: 0.045,
+        opacity: 0.05,
         side: THREE.DoubleSide,
       });
       const plate = new THREE.Mesh(plateGeo, plateMat);
@@ -270,28 +270,44 @@ export class PacsScene {
       plate.position.set(z.x, 0.005, 0);
       this.scene.add(plate);
 
-      // Border wireframe
       const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(z.width, 0.02, z.depth));
       const border = new THREE.LineSegments(
         edges,
         new THREE.LineBasicMaterial({
           color: z.color,
           transparent: true,
-          opacity: 0.3,
+          opacity: 0.34,
         })
       );
       border.position.set(z.x, 0.015, 0);
       this.scene.add(border);
 
-      // Floor zone caption
       const labelTex = createZoneLabelTexture(z.label, z.color);
       const labelPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(z.width * 0.92, 0.65),
+        new THREE.PlaneGeometry(z.width * 0.94, 0.68),
         new THREE.MeshBasicMaterial({ map: labelTex, transparent: true, depthWrite: false })
       );
       labelPlane.rotation.x = -Math.PI / 2;
       labelPlane.position.set(z.x, 0.025, z.depth / 2 + 0.52);
       this.scene.add(labelPlane);
+    });
+
+    // Glowing architectural floor flow chevrons guiding eye from Zone 1 -> 2 -> 3 -> 4
+    const chevronXs = [-7.1, 0.65, 8.15];
+    const chevMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+    });
+    chevronXs.forEach((cx) => {
+      for (const offset of [-0.28, 0.28]) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.44, 3), chevMat);
+        cone.rotation.z = -Math.PI / 2;
+        cone.rotation.x = Math.PI / 2;
+        cone.position.set(cx + offset, 0.03, 0);
+        this.scene.add(cone);
+      }
     });
   }
 
@@ -350,11 +366,36 @@ export class PacsScene {
       const mesh = new THREE.Mesh(tubeGeo, tubeMat);
       this.scene.add(mesh);
 
+      // 3D Directional Arrowhead Cone embedded at midpoint showing exact flow direction!
+      const midPt = curve.getPointAt(0.5);
+      const tangent = curve.getTangentAt(0.5).normalize();
+      const arrowMat = new THREE.MeshBasicMaterial({
+        color: baseColor,
+        transparent: true,
+        opacity: 0.78,
+      });
+      const arrowMesh = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 10), arrowMat);
+      arrowMesh.position.copy(midPt);
+      arrowMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+      this.scene.add(arrowMesh);
+
+      // Floating Protocol Badge shown cleanly whenever this conduit is highlighted or faulted
+      const badgeEl = document.createElement('div');
+      badgeEl.className = `link-badge proto-${linkCfg.protocol}`;
+      badgeEl.textContent = linkCfg.label;
+      badgeEl.style.display = 'none';
+      this.labelsLayer.appendChild(badgeEl);
+
       this.linkMap.set(linkCfg.id, {
         config: linkCfg,
         curve,
+        midPt,
         mesh,
         mat: tubeMat,
+        arrowMesh,
+        arrowMat,
+        badgeEl,
+        showBadge: false,
         flowTex,
         baseColor,
         status: 'healthy',
@@ -550,18 +591,30 @@ export class PacsScene {
     });
 
     this.linkMap.forEach((l, id) => {
+      l.badgeEl.classList.remove('fault', 'warn');
       if (faultLinks.has(id)) {
         l.status = 'fault';
         l.mat.color.setHex(PROTOCOL_COLORS.fault);
         l.mat.opacity = 0.88;
+        l.arrowMat.color.setHex(PROTOCOL_COLORS.fault);
+        l.arrowMat.opacity = 0.95;
+        l.showBadge = true;
+        l.badgeEl.classList.add('fault');
       } else if (warnLinks.has(id)) {
         l.status = 'warn';
         l.mat.color.setHex(PROTOCOL_COLORS.warn);
         l.mat.opacity = 0.65;
+        l.arrowMat.color.setHex(PROTOCOL_COLORS.warn);
+        l.arrowMat.opacity = 0.85;
+        l.showBadge = true;
+        l.badgeEl.classList.add('warn');
       } else {
         l.status = 'healthy';
         l.mat.color.setHex(l.baseColor);
         l.mat.opacity = 0.52;
+        l.arrowMat.color.setHex(l.baseColor);
+        l.arrowMat.opacity = 0.72;
+        l.showBadge = false;
       }
     });
 
@@ -585,10 +638,16 @@ export class PacsScene {
       if (l.status === 'fault' || l.status === 'warn') return;
       if (!hasFilter) {
         l.mat.opacity = 0.52;
+        l.arrowMat.opacity = 0.72;
+        l.showBadge = false;
       } else if (activeLinks.has(id)) {
         l.mat.opacity = 0.96;
+        l.arrowMat.opacity = 1.0;
+        l.showBadge = true;
       } else {
         l.mat.opacity = 0.12;
+        l.arrowMat.opacity = 0.14;
+        l.showBadge = false;
       }
     });
   }
@@ -601,6 +660,8 @@ export class PacsScene {
     this.linkMap.forEach((l) => {
       if (l.status === 'healthy') {
         l.mat.opacity = 0.52;
+        l.arrowMat.opacity = 0.72;
+        l.showBadge = false;
       }
     });
   }
@@ -629,6 +690,31 @@ export class PacsScene {
       n.labelEl.style.display = 'flex';
       n.labelEl.style.left = `${x}px`;
       n.labelEl.style.top = `${y}px`;
+    });
+
+    // Project active/faulted link protocol badges cleanly onto screen
+    this.linkMap.forEach((l) => {
+      if (!l.showBadge) {
+        l.badgeEl.style.display = 'none';
+        return;
+      }
+      temp.copy(l.midPt);
+      temp.y += 0.35;
+      temp.project(this.camera);
+      if (temp.z > 1) {
+        l.badgeEl.style.display = 'none';
+        return;
+      }
+      const x = (temp.x * 0.5 + 0.5) * w;
+      const y = (-temp.y * 0.5 + 0.5) * h;
+      const behindLeft = w > 960 && this.leftInsetPx > 0 && x < this.leftInsetPx + 10;
+      if (behindLeft || y < 78 || y > h - 65 || x > w - 30) {
+        l.badgeEl.style.display = 'none';
+        return;
+      }
+      l.badgeEl.style.display = 'block';
+      l.badgeEl.style.left = `${x}px`;
+      l.badgeEl.style.top = `${y}px`;
     });
   }
 
@@ -660,9 +746,15 @@ export class PacsScene {
       n.animParts.forEach((part) => {
         if (part.kind === 'spinY') {
           part.mesh.rotation.z += dt * part.speed;
+        } else if (part.kind === 'spinX') {
+          part.mesh.rotation.x += dt * part.speed;
         } else if (part.kind === 'floatSpin') {
+          part.mesh.rotation.y += dt * 0.55;
+          part.mesh.position.y = (part.baseY || 3.35) + Math.sin(elapsed * 2.1) * 0.1;
+        } else if (part.kind === 'heartbeat') {
+          const beat = 1 + Math.pow(Math.max(0, Math.sin(elapsed * 3.8)), 6) * 0.24;
+          part.mesh.scale.set(beat, beat, beat);
           part.mesh.rotation.y += dt * 0.6;
-          part.mesh.position.y = 3.35 + Math.sin(elapsed * 2.1) * 0.1;
         } else if (part.kind === 'swayZ') {
           part.mesh.rotation.z = part.baseRot + Math.sin(elapsed * 0.8) * 0.08;
         } else if (part.kind === 'pulse') {
