@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise PACS / RIS / CPACS 3D Visualizer — Steven Alvarado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/main-CpQcwXDD.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-KR_JB-1z.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-B3CQEWJ0.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 3D WebGL Canvas -->
+    <canvas id="scene-canvas"></canvas>
+
+    <!-- Floating 3D Node Labels -->
+    <div id="labels-layer" aria-hidden="true"></div>
+
+    <!-- Top Floating Command Bar -->
+    <header class="top-bar glass">
+      <div class="brand">
+        <div class="brand-badge">
+          <span class="pulse-dot" id="system-status-dot"></span>
+          <span>PACS·3D</span>
+        </div>
+        <div class="brand-text">
+          <h1>Enterprise PACS / RIS / CPACS</h1>
+          <p>Interactive Learning &amp; Incident Lab · <strong>Steven Alvarado</strong></p>
+        </div>
+      </div>
+
+      <!-- Primary 3-Mode Segmented Control -->
+      <nav class="mode-switcher" aria-label="Workspace modes">
+        <button class="mode-tab" data-mode="learn">
+          <span class="tab-dot cyan"></span> Learn
+        </button>
+        <button class="mode-tab" data-mode="troubleshoot">
+          <span class="tab-dot amber"></span> Troubleshoot
+        </button>
+        <button class="mode-tab" data-mode="interview">
+          <span class="tab-dot violet"></span> Interview
+        </button>
+      </nav>
+
+      <div class="top-actions">
+        <a class="action-btn emerald-outline" href="./admin.html" title="Launch Windows Enterprise PACS Admin Console & DCMTK/SQL Simulator">
+          🖥️ Admin Console
+        </a>
+        <button class="action-btn ghost" id="btn-open-guide" title="Read the full plain-English illustrated PACS Process Guide">
+          📖 Guide
+        </button>
+        <button class="action-btn ghost" id="btn-open-dicom" title="Inspect real DICOM Part-10 tags (client-side, zero upload)">
+          { } DICOM
+        </button>
+        <button class="action-btn ghost" id="btn-auto-demo" title="Play a 60-second cinematic guided tour for interviewers">
+          ▶ Demo
+        </button>
+        <button class="action-btn primary" id="btn-open-workstation" title="Open 2x2 Diagnostic Reading Workstation & Hanging Protocols">
+          ⊞ Viewer
+        </button>
+      </div>
+    </header>
+
+    <!-- Recruiter-First Welcome Showcase Card (Dismisses cleanly on any interaction) -->
+    <div class="welcome-card glass" id="welcome-card">
+      <div class="welcome-top">
+        <span class="tag dicom">PORTFOLIO SHOWCASE · STEVEN ALVARADO</span>
+        <button class="icon-btn" id="btn-dismiss-welcome" title="Explore 3D scene freely">✕</button>
+      </div>
+      <h2>Hospital RIS / PACS / CPACS 3D Architecture &amp; Admin Suite</h2>
+      <p>
+        Explore a live 3D enterprise imaging topology spanning Radiology &amp; Cardiology modalities, HL7 v2 orders, Modality Worklist, VNA archive, and calibrated reading rooms—or switch straight into the <strong>Windows Enterprise PACS Admin Console</strong> with 6 hands-on shift missions and a DCMTK/SQL shell.
+      </p>
+      <div class="welcome-actions">
+        <button class="action-btn primary" id="btn-welcome-demo">▶ Play 60s Guided Demo</button>
+        <a class="action-btn emerald-outline" href="./admin.html">🖥️ Open Windows Admin Console</a>
+        <button class="action-btn ghost" id="btn-welcome-guide">📖 Visual Process Guide</button>
+        <button class="action-btn ghost" id="btn-welcome-learn">Start Learn Track</button>
+      </div>
+    </div>
+
+    <!-- Auto-Demo Banner (only visible during cinematic tour) -->
+    <div class="demo-banner glass hidden" id="demo-banner">
+      <span class="demo-live-dot"></span>
+      <span id="demo-banner-text">60-Second Guided Architecture Demo — Step 1 of 6</span>
+      <button class="mini-pill-btn" id="btn-stop-demo">Stop Demo</button>
+    </div>
+
+    <!-- Floating "Look at 3D" Spatial Learning Cue Pill -->
+    <div class="look-cue-pill glass hidden" id="look-cue-pill">
+      <span class="look-cue-badge">👁 WATCH IN 3D</span>
+      <span class="look-cue-text" id="look-cue-text">Watch the green HL7 order travel from Epic Radiant/Cupid to the HL7 Engine.</span>
+      <button class="mini-pill-btn" id="btn-cue-pulse" title="Pulse 3D packet again">▶ Pulse</button>
+    </div>
+
+    <!-- Floating Left Panel Collapse Handle -->
+    <button class="panel-reopen-btn glass" id="btn-reopen-left" title="Show panel">
+      › Open Workspace
+    </button>
+
+    <!-- Focused Left Floating Workspace Card (Starts collapsed on initial landing for full 3D impact!) -->
+    <aside class="left-panel glass collapsed" id="left-panel">
+      <div class="left-panel-header">
+        <div>
+          <span class="section-eyebrow" id="left-panel-eyebrow">INTERACTIVE LEARNING TRACK</span>
+          <span class="mastery-inline" id="mastery-text">0 / 10 Mastered</span>
+        </div>
+        <button class="icon-btn" id="btn-collapse-left" title="Hide panel for full 3D view">‹</button>
+      </div>
+
+      <!-- MODE 1: LEARN PACS -->
+      <div class="mode-view" id="view-learn">
+        <!-- Live Next-Step Study Coach -->
+        <div class="study-coach-bar" id="study-coach-bar">
+          <div class="coach-top">
+            <span class="coach-eyebrow">🎯 STUDY COACH</span>
+            <span class="coach-stats" id="coach-stats">Quizzes 0/6 · Pipeline — · Cards 0/12</span>
+          </div>
+          <div class="coach-action-row">
+            <span class="coach-tip" id="coach-tip">Read Stage 1, watch the 3D beam, then pass the 10s quiz to unlock ✓ mastery.</span>
+            <button class="mini-pill-btn coach-cta" id="btn-coach-go">Go →</button>
+          </div>
+        </div>
+
+        <div class="sub-tabs three-col">
+          <button class="sub-tab active" data-learntab="tour">6-Stage Track</button>
+          <button class="sub-tab" data-learntab="memory">🧠 Memory Lab</button>
+          <button class="sub-tab" data-learntab="glossary">Glossary</button>
+        </div>
+
+        <!-- Lifecycle Tour Subview -->
+        <div id="learn-tour-pane" class="learn-pane">
+          <div class="stepper" id="learn-stepper"></div>
+
+          <div class="stage-meta-bar">
+            <span class="stage-time-chip" id="learn-time">8:10 AM · ER Check-In</span>
+            <span class="tag dicom" id="learn-badge">HL7 v2 · ORM^O01</span>
+          </div>
+
+          <h2 class="learn-title" id="learn-title"></h2>
+
+          <!-- Clean 3-Tab Sub-Navigation (Zero Wall-of-Text!) -->
+          <div class="stage-tabs" role="tablist">
+            <button class="stage-tab active" data-stagetab="overview">1. Overview</button>
+            <button class="stage-tab" data-stagetab="decode">2. Decode</button>
+            <button class="stage-tab" data-stagetab="quiz">3. Quiz &amp; Q&amp;A</button>
+          </div>
+
+          <!-- Sub-View A: Overview (Analogy + Story + Live 3D Buttons + Takeaways) -->
+          <div class="stage-panel" id="stage-panel-overview">
+            <div class="analogy-callout">
+              <span class="analogy-eyebrow">💡 PLAIN-ENGLISH ANALOGY</span>
+              <p id="learn-analogy"></p>
+            </div>
+
+            <p class="learn-summary" id="learn-summary"></p>
+
+            <div class="live-3d-actions">
+              <button class="action-btn primary" id="btn-replay-stage" title="Fire live data packets for this stage in 3D">▶ Send 3D Packet</button>
+              <button class="action-btn danger-ghost" id="btn-preview-fail" title="Simulate what breaks if this stage fails">⚡ Test Failure in 3D</button>
+            </div>
+
+            <div class="fail-preview-box hidden" id="learn-fail-box">
+              <strong>What breaks in the hospital:</strong> <span id="learn-fail-text"></span>
+            </div>
+
+            <div class="takeaways-block">
+              <span class="block-label">KEY TAKEAWAYS</span>
+              <ul class="takeaway-list" id="learn-takeaways"></ul>
+            </div>
+
+            <a class="action-btn emerald-outline full-width" id="learn-deep-link" href="./admin.html#hl7">
+              🖥️ Practice Hands-On in Admin Console →
+            </a>
+          </div>
+
+          <!-- Sub-View B: Interactive Protocol Decoder -->
+          <div class="stage-panel hidden" id="stage-panel-decode">
+            <p class="muted-hint">Tap or hover any line below to decode real hospital protocol syntax into plain English:</p>
+            <div class="code-box">
+              <div class="code-box-head">
+                <span id="learn-code-title">Protocol Breakdown</span>
+                <span class="code-hint">Tap line to decode</span>
+              </div>
+              <div class="code-lines" id="learn-code-lines"></div>
+              <div class="code-explainer" id="learn-code-explainer"></div>
+            </div>
+          </div>
+
+          <!-- Sub-View C: Mini Knowledge Check + Interview Q&A -->
+          <div class="stage-panel hidden" id="stage-panel-quiz">
+            <div class="quiz-box">
+              <div class="quiz-head-row">
+                <span class="quiz-eyebrow">✓ 10-SECOND KNOWLEDGE CHECK</span>
+                <span class="quiz-verify-pill" id="learn-quiz-status">Pass to unlock ✓</span>
+              </div>
+              <p class="quiz-q" id="learn-quiz-q"></p>
+              <div class="quiz-options" id="learn-quiz-options"></div>
+              <div class="quiz-feedback hidden" id="learn-quiz-feedback"></div>
+            </div>
+
+            <div class="qa-callout">
+              <div class="qa-callout-head">
+                <span class="qa-eyebrow">🎤 15-SECOND SAY-IT-OUT-LOUD PROMPT</span>
+                <button class="mini-pill-btn" id="btn-toggle-stage-qa">Reveal Answer</button>
+              </div>
+              <p class="qa-q" id="learn-qa-q"></p>
+              <p class="qa-hint">Tip: Say your answer out loud first while pointing at the 3D hospital, then reveal to compare.</p>
+              <p class="qa-a hidden" id="learn-qa-a"></p>
+            </div>
+          </div>
+
+          <!-- Sticky Bottom Stepper Navigation -->
+          <div class="stepper-footer sticky-footer">
+            <button class="action-btn ghost" id="btn-prev-stage">← Prev</button>
+            <span class="stage-counter" id="learn-stage-counter">1 / 6</span>
+            <button class="action-btn primary" id="btn-next-stage">Next Stage →</button>
+          </div>
+        </div>
+
+        <!-- Memory Lab Subview (Active-Recall Pipeline Builder + 12-Card Spaced Repetition) -->
+        <div id="learn-memory-pane" class="learn-pane hidden">
+          <div class="memory-mode-pills">
+            <button class="mem-pill active" data-memtab="pipeline">
+              <span>1. Build 6-Stage Pipeline</span>
+              <span class="mem-pill-badge" id="pipe-pill-badge">0/6</span>
+            </button>
+            <button class="mem-pill" data-memtab="flashcards">
+              <span>2. 12 Flashcards</span>
+              <span class="mem-pill-badge" id="fc-pill-badge">0/12</span>
+            </button>
+          </div>
+
+          <!-- Drill 1: Build the 6-Stage Hospital Pipeline from Memory -->
+          <div id="mem-pipeline-view" class="learn-pane">
+            <div class="mem-intro-box">
+              <div class="mem-intro-head">
+                <span class="block-label">ACTIVE RECALL · ORDER THE HOSPITAL WORKFLOW</span>
+                <button class="mini-pill-btn" id="btn-pipe-reset">↻ Scramble</button>
+              </div>
+              <p class="muted-hint">Click the 6 scrambled steps in exact clinical order (<strong>Step 1 → Step 6</strong>). Each right pick fires a live 3D packet across the hospital!</p>
+              <div class="mem-prog-track"><div class="mem-prog-fill" id="pipe-prog-fill" style="width:0%"></div></div>
+            </div>
+            <div class="pipe-feedback hidden" id="pipe-feedback"></div>
+            <div class="pipe-grid" id="pipe-grid"></div>
+          </div>
+
+          <!-- Drill 2: 12-Card Spaced-Repetition Flashcards -->
+          <div id="mem-flashcards-view" class="learn-pane hidden">
+            <div class="mem-intro-box">
+              <div class="mem-intro-head">
+                <span class="block-label" id="fc-progress-label">SPACED REPETITION · 0 / 12 MASTERED</span>
+                <button class="mini-pill-btn" id="btn-fc-reset">↻ Reset Deck</button>
+              </div>
+              <div class="mem-prog-track"><div class="mem-prog-fill emerald" id="fc-prog-fill" style="width:0%"></div></div>
+            </div>
+
+            <div class="flashcard-stage" id="fc-stage">
+              <div class="flashcard" id="flashcard-card">
+                <div class="fc-meta">
+                  <span class="tag dicom" id="fc-tag">HL7 vs DICOM</span>
+                  <span class="fc-queue-chip" id="fc-queue-chip">12 left in queue</span>
+                </div>
+                <p class="fc-question" id="fc-question"></p>
+                <div class="fc-answer-wrap hidden" id="fc-answer-wrap">
+                  <span class="fc-ans-label">✓ PACS ADMIN ANSWER</span>
+                  <p class="fc-answer" id="fc-answer"></p>
+                </div>
+              </div>
+
+              <div class="fc-controls" id="fc-flip-row">
+                <button class="action-btn primary full-width" id="btn-fc-flip">Flip Card to Check Answer</button>
+              </div>
+              <div class="fc-rate-row hidden" id="fc-rate-row">
+                <button class="action-btn amber-ghost" id="btn-fc-again">↻ Practice Again (Re-Queue)</button>
+                <button class="action-btn success" id="btn-fc-gotit">✓ Got It (Mastered)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Glossary Subview (Searchable!) -->
+        <div id="learn-glossary-pane" class="learn-pane hidden">
+          <input type="search" id="glossary-search" class="dicom-search" placeholder="Search PACS terms (e.g., AE Title, HL7, VNA, CPACS)..." />
+          <div class="glossary-list" id="glossary-list"></div>
+        </div>
+      </div>
+
+      <!-- MODE 2: TROUBLESHOOT LAB -->
+      <div class="mode-view hidden" id="view-troubleshoot">
+        <div class="health-strip">
+          <span class="status-pill healthy" id="global-status-pill">ALL SYSTEMS NOMINAL</span>
+          <button class="mini-pill-btn" id="btn-reset-normal">↺ Reset</button>
+        </div>
+
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-tstab="tickets">🚨 Help Desk Tickets (5)</button>
+          <button class="sub-tab" data-tstab="tracer">▶ Trace Live Exam</button>
+        </div>
+
+        <!-- Troubleshoot Sub-View A: Help Desk Tickets -->
+        <div id="ts-tickets-pane" class="learn-pane">
+          <!-- Ticket Queue List -->
+          <div id="ticket-queue-view" class="learn-pane">
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-label">DICOM C-STORE</span>
+                <span class="kpi-value cyan" id="kpi-dicom">99.9%</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">HL7 Queue</span>
+                <span class="kpi-value emerald" id="kpi-hl7">0 Pending</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Active Studies</span>
+                <span class="kpi-value" id="kpi-studies">42 / hr</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Exception Queue</span>
+                <span class="kpi-value" id="kpi-exceptions">0</span>
+              </div>
+            </div>
+
+            <div class="block-group">
+              <div class="section-header" style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="block-label">CLICK ANY TICKET TO TRIAGE &amp; FIX</span>
+                <span class="mono" style="font-size:11.5px;color:var(--emerald);" id="ticket-solved-count">0 / 5 Solved</span>
+              </div>
+              <div class="scenario-list" id="scenario-list"></div>
+            </div>
+          </div>
+
+          <!-- Focused Active Ticket Workspace (Opens right at top — zero scrolling!) -->
+          <div class="runbook-card hidden" id="runbook-card">
+            <div class="ticket-ws-topbar">
+              <button class="mini-pill-btn" id="btn-back-tickets">← All Tickets</button>
+              <span class="runbook-ticket" id="runbook-ticket">INC-4821</span>
+            </div>
+
+            <!-- 3-Step Visual Progress Bar -->
+            <div class="ticket-progress" id="ticket-progress">
+              <span class="tp-step active" id="tp-step-1">1. Triage</span>
+              <span class="tp-step" id="tp-step-2">2. Config Diff</span>
+              <span class="tp-step" id="tp-step-3">3. Fix Applied</span>
+            </div>
+
+            <div class="runbook-header">
+              <span class="runbook-badge" id="runbook-severity">P1 INCIDENT</span>
+              <span class="caller-tag" id="runbook-caller"></span>
+            </div>
+            <h3 class="runbook-title" id="runbook-title"></h3>
+            <p class="runbook-desc" id="runbook-desc"></p>
+
+            <!-- Interactive 3-Choice Clinical Triage -->
+            <div class="triage-box hidden" id="runbook-triage">
+              <span class="block-label">STEP 1 · PICK THE SAFE PACS ADMIN ACTION</span>
+              <div class="triage-choices" id="runbook-triage-choices"></div>
+              <div class="triage-feedback hidden" id="runbook-triage-feedback"></div>
+            </div>
+
+            <!-- Visual Config / Protocol Diff -->
+            <div class="diff-box hidden" id="runbook-diff">
+              <div class="diff-head" id="runbook-diff-title">Diagnostics Comparison</div>
+              <div class="diff-rows" id="runbook-diff-rows"></div>
+            </div>
+
+            <div class="runbook-steps" id="runbook-steps"></div>
+            <div class="lesson-box hidden" id="runbook-lesson"></div>
+            <div class="interview-tip-box hidden" id="runbook-interview-tip"></div>
+            <div class="runbook-actions" id="runbook-actions"></div>
+          </div>
+        </div>
+
+        <!-- Troubleshoot Sub-View B: Live 5-Step End-to-End Study Tracer -->
+        <div id="ts-tracer-pane" class="learn-pane hidden">
+          <p class="muted-hint">Pick a clinical exam below to fire live packets across the 3D hospital and follow every HL7 &amp; DICOM hop in real time:</p>
+          <div class="study-buttons">
+            <button class="study-btn" data-study="ct-stroke"><span class="tag dicom">CT</span> STAT Stroke Head</button>
+            <button class="study-btn" data-study="mri-brain"><span class="tag dicom">MR</span> 3T Brain MRI</button>
+            <button class="study-btn" data-study="cardiac-cath"><span class="tag cpacs">XA</span> Cardiac Cath (CPACS)</button>
+            <button class="study-btn" data-study="xray-chest"><span class="tag dicom">DX</span> Portable Chest X-Ray</button>
+          </div>
+          <div class="trace-card" id="trace-card">
+            <div class="trace-head">
+              <span class="block-label" id="trace-title">READY TO TRACE STUDY</span>
+              <span class="tag hl7 hidden" id="trace-acc">ACC-88412</span>
+            </div>
+            <div class="trace-steps" id="trace-steps">
+              <p class="muted-hint">Click any exam above to watch all 5 steps animate live across the 3D scene.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODE 3: INTERVIEW PREP -->
+      <div class="mode-view hidden" id="view-interview">
+        <div class="health-strip">
+          <span class="block-label">INTERVIEW READINESS TRACKER</span>
+          <span class="status-pill healthy" id="iq-ready-pill">0 / 8 READY</span>
+        </div>
+        <p class="muted-hint">
+          Practice explaining real <strong>Eisenhower Health PACS Administrator I</strong> questions aloud while pointing to the 3D scene, then mark each one <strong>Confident ✓</strong>.
+        </p>
+        <div class="interview-list" id="interview-list"></div>
+        <a class="action-btn emerald-outline full-width" href="./admin.html#readiness" style="margin-top:4px;">
+          📟 Practice 2:00 AM On-Call &amp; 12-Q Readiness Exam →
+        </a>
+      </div>
+    </aside>
+
+    <!-- Right Panel: Node Inspector (Opens on 3D click) -->
+    <aside class="right-panel glass collapsed" id="inspector-panel">
+      <div class="inspector-header">
+        <div>
+          <span class="section-eyebrow" id="inspector-zone">NODE INSPECTOR</span>
+          <h2 id="inspector-name">Select a 3D System Node</h2>
+        </div>
+        <button class="close-btn" id="btn-close-inspector" aria-label="Close inspector">✕</button>
+      </div>
+      <div class="inspector-body" id="inspector-body"></div>
+    </aside>
+
+    <!-- Floating Bottom-Center Camera & Legend Dock -->
+    <div class="camera-dock glass panel-closed" id="camera-dock">
+      <div class="camera-presets" aria-label="Camera views">
+        <button class="cam-btn active" data-cam="overview">Overview</button>
+        <button class="cam-btn" data-cam="modalities">Modalities</button>
+        <button class="cam-btn" data-cam="integration">HL7 / MWL</button>
+        <button class="cam-btn" data-cam="core">PACS Core</button>
+        <button class="cam-btn" data-cam="reading">Reading Room</button>
+      </div>
+      <span class="dock-sep"></span>
+      <div class="dock-legend">
+        <span><i class="legend-dot dicom"></i>DICOM</span>
+        <span><i class="legend-dot hl7"></i>HL7</span>
+        <span><i class="legend-dot cpacs"></i>CPACS</span>
+        <span><i class="legend-dot fault"></i>Alert</span>
+      </div>
+    </div>
+
+    <!-- Sleek Collapsible Bottom Protocol Ticker / Console (Starts compact!) -->
+    <section class="console-panel glass minimized" id="console-panel">
+      <div class="console-header" id="console-header-bar">
+        <div class="console-title">
+          <span class="console-indicator"></span>
+          <span class="console-label">TELEMETRY</span>
+          <span class="ticker-preview" id="ticker-preview">Initializing DICOM / HL7 v2 live telemetry...</span>
+        </div>
+        <div class="console-controls">
+          <button class="console-filter active" data-filter="all">All</button>
+          <button class="console-filter" data-filter="DICOM">DICOM</button>
+          <button class="console-filter" data-filter="HL7">HL7</button>
+          <button class="console-filter" data-filter="CPACS">CPACS</button>
+          <button class="console-filter" data-filter="ALERT">Alerts</button>
+          <button class="console-toggle" id="btn-toggle-console" title="Expand/Collapse Live Console">▴ Console</button>
+        </div>
+      </div>
+      <div class="console-log" id="console-log"></div>
+    </section>
+
+    <!-- Diagnostic Reading Workstation Modal -->
+    <div class="modal-backdrop hidden" id="workstation-modal">
+      <div class="workstation-window glass">
+        <div class="ws-topbar">
+          <div class="ws-title-group">
+            <span class="tag dicom">DIAGNOSTIC VIEWER</span>
+            <h2>Radiologist &amp; Cardiologist Workstation — Hanging Protocol Simulator</h2>
+          </div>
+          <div class="ws-controls-bar">
+            <label class="ws-select-wrap">
+              <span>Protocol:</span>
+              <select id="ws-protocol-select">
+                <option value="ct-chest">CT Chest w/ Prior (2x2 MPR)</option>
+                <option value="mri-brain">MRI Brain T1/T2/FLAIR/DWI</option>
+                <option value="cardiac-cath">Cardiology Cath / Echo (CPACS)</option>
+              </select>
+            </label>
+            <label class="ws-select-wrap">
+              <span>Exam Filter:</span>
+              <select id="ws-filter-select">
+                <option value="stat">STAT / Unread Queue</option>
+                <option value="all-rad">All Radiology (CT/MR/DX)</option>
+                <option value="cardiology">Cardiology CPACS Only</option>
+              </select>
+            </label>
+            <button class="close-btn" id="btn-close-workstation" aria-label="Close workstation">✕</button>
+          </div>
+        </div>
+
+        <div class="ws-main">
+          <div class="ws-viewports">
+            <div class="viewport-card">
+              <div class="vp-overlay top-left" id="vp0-tl">AXIAL · 1.25mm</div>
+              <div class="vp-overlay top-right" id="vp0-tr">ACC-88412 · STAT</div>
+              <canvas id="vp-canvas-0" width="320" height="240"></canvas>
+              <div class="vp-overlay bottom-left" id="vp0-bl">WW: 400 · WL: 40</div>
+              <div class="vp-overlay bottom-right" id="vp0-br">IMG 142/312</div>
+            </div>
+            <div class="viewport-card">
+              <div class="vp-overlay top-left" id="vp1-tl">CORONAL MPR</div>
+              <div class="vp-overlay top-right" id="vp1-tr">CURRENT EXAM</div>
+              <canvas id="vp-canvas-1" width="320" height="240"></canvas>
+              <div class="vp-overlay bottom-left" id="vp1-bl">WW: 400 · WL: 40</div>
+              <div class="vp-overlay bottom-right" id="vp1-br">SLICE 64/180</div>
+            </div>
+            <div class="viewport-card">
+              <div class="vp-overlay top-left" id="vp2-tl">SAGITTAL MPR</div>
+              <div class="vp-overlay top-right" id="vp2-tr">CURRENT EXAM</div>
+              <canvas id="vp-canvas-2" width="320" height="240"></canvas>
+              <div class="vp-overlay bottom-left" id="vp2-bl">WW: 400 · WL: 40</div>
+              <div class="vp-overlay bottom-right" id="vp2-br">SLICE 71/180</div>
+            </div>
+            <div class="viewport-card">
+              <div class="vp-overlay top-left" id="vp3-tl">PRIOR COMPARISON (AUTO-PREFETCH)</div>
+              <div class="vp-overlay top-right" id="vp3-tr">2025-11-14 · VNA</div>
+              <canvas id="vp-canvas-3" width="320" height="240"></canvas>
+              <div class="vp-overlay bottom-left" id="vp3-bl">LINKED SCROLL: ON</div>
+              <div class="vp-overlay bottom-right" id="vp3-br">PRIOR MATCHED</div>
+            </div>
+          </div>
+
+          <div class="ws-sidebar">
+            <div class="ws-block">
+              <h4>Display &amp; Windowing (WW / WL)</h4>
+              <label class="slider-row">
+                <span>Window Width (Contrast)</span>
+                <span class="mono" id="val-ww">400</span>
+                <input type="range" id="slider-ww" min="50" max="1500" value="400" />
+              </label>
+              <label class="slider-row">
+                <span>Window Level (Brightness)</span>
+                <span class="mono" id="val-wl">40</span>
+                <input type="range" id="slider-wl" min="-400" max="600" value="40" />
+              </label>
+              <label class="slider-row">
+                <span>Slice Stack Scroll</span>
+                <span class="mono" id="val-slice">50%</span>
+                <input type="range" id="slider-slice" min="0" max="100" value="50" />
+              </label>
+              <div class="ws-preset-row">
+                <button class="chip-btn" data-ww="400" data-wl="40">Soft Tissue</button>
+                <button class="chip-btn" data-ww="1500" data-wl="-350">Lung</button>
+                <button class="chip-btn" data-ww="1200" data-wl="300">Bone</button>
+                <button class="chip-btn" data-ww="80" data-wl="40">Brain</button>
+              </div>
+              <div class="ws-tool-row">
+                <button class="chip-btn" id="btn-ws-invert">◐ Invert</button>
+                <button class="chip-btn active" id="btn-ws-ruler">✛ Ruler</button>
+                <button class="chip-btn" id="btn-ws-reset">↺ Reset</button>
+              </div>
+            </div>
+
+            <div class="ws-block">
+              <h4>Dictation &amp; Reporting Module</h4>
+              <div class="dictation-box" id="ws-dictation-text" contenteditable="true"></div>
+              <button class="action-btn primary full-width" id="btn-sign-report">
+                ✓ Sign &amp; Transmit HL7 ORU^R01 to EHR
+              </button>
+              <p class="ws-status-note" id="ws-sign-status">Ready to finalize report and fire HL7 ORU message in 3D scene.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Client-Side DICOM Part-10 Tag Inspector Modal -->
+    <div class="modal-backdrop hidden" id="dicom-modal">
+      <div class="dicom-window glass">
+        <div class="ws-topbar">
+          <div class="ws-title-group">
+            <span class="tag dicom">CLIENT-SIDE DICOM PARSER</span>
+            <h2>DICOM Part-10 Metadata &amp; Tag Inspector (Zero Upload · HIPAA-Safe)</h2>
+          </div>
+          <button class="close-btn" id="btn-close-dicom" aria-label="Close DICOM inspector">✕</button>
+        </div>
+
+        <div class="dicom-body">
+          <div class="dicom-toolbar">
+            <div class="dicom-samples">
+              <button class="mini-pill-btn dicom-sample-btn active" data-sample="ct">STAT CT Head</button>
+              <button class="mini-pill-btn dicom-sample-btn" data-sample="mri">3T MRI Brain</button>
+              <button class="mini-pill-btn dicom-sample-btn" data-sample="cpacs">Cardiology Cath (XA)</button>
+            </div>
+            <input type="search" id="dicom-search" class="dicom-search" placeholder="Filter tags (e.g., 0008,0050, Accession, Modality, Series)..." />
+          </div>
+
+          <div class="dicom-dropzone" id="dicom-dropzone">
+            <input type="file" id="dicom-file-input" accept=".dcm,application/dicom" class="hidden" />
+            <span>Drop any anonymized <strong>.dcm</strong> file here (or click to browse) to parse real DICOM Part-10 headers locally in your browser</span>
+            <span class="dicom-source" id="dicom-source-label">Sample: STAT CT Head (CT_ER_01)</span>
+          </div>
+
+          <div class="dicom-table-wrap">
+            <table class="dicom-table">
+              <thead>
+                <tr>
+                  <th>Tag (Group,Elem)</th>
+                  <th>Attribute Name</th>
+                  <th>Value</th>
+                  <th>Why It Matters to a PACS Admin</th>
+                </tr>
+              </thead>
+              <tbody id="dicom-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Illustrated Plain-English Process Guide Modal -->
+    <div class="modal-backdrop hidden" id="guide-modal">
+      <div class="guide-window glass">
+        <div class="ws-topbar">
+          <div class="ws-title-group">
+            <span class="tag hl7">PLAIN-ENGLISH VISUAL PLAYBOOK</span>
+            <h2>PACS Administrator I — Complete Process Documentation &amp; Visuals</h2>
+          </div>
+          <button class="close-btn" id="btn-close-guide" aria-label="Close Process Guide">✕</button>
+        </div>
+        <div class="guide-scroll" id="guide-modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

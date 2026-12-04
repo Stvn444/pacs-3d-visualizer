@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise PACS Admin Console v4.2 — Steven Alvarado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="./assets/admin-BhsYNMnZ.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+  <link rel="stylesheet" crossorigin href="./assets/admin-BYpyamBw.css">
+</head>
+<body>
+  <div class="win-shell">
+    <!-- Windows 11 Enterprise Application Title Bar -->
+    <header class="win-titlebar">
+      <div class="titlebar-left">
+        <span class="app-logo">✚</span>
+        <span class="app-title">Enterprise PACS &amp; CPACS Admin Console v4.2</span>
+        <span class="env-badge">PACS_PROD (:104)</span>
+        <span class="env-badge cpacs">CPACS_CORE (:11112)</span>
+      </div>
+      <div class="titlebar-right">
+        <button class="win-btn" id="btn-orthanc-connect" title="Connect to a live Orthanc DICOM server via REST API (GET /system, GET /studies, POST /instances)">
+          🔌 <span id="orthanc-status-label">Orthanc: Simulated</span>
+        </button>
+        <a class="win-btn nav-switch-link" href="./index.html" title="Switch back to Interactive 3D PACS Visualizer">
+          🌐 3D View
+        </a>
+        <button class="win-btn mission-toggle" id="btn-toggle-missions">
+          🎯 Missions: <strong id="mission-score">0 / 8</strong>
+        </button>
+        <button class="win-btn" id="btn-reset-sim" title="Reset all shift incidents">↺ Reset</button>
+      </div>
+    </header>
+
+    <!-- Collapsible Guided Day-1 PACS Admin Shift Missions Strip -->
+    <section class="missions-drawer" id="missions-drawer">
+      <div class="missions-head">
+        <div>
+          <strong>Day-1 PACS Administrator I Shift Missions</strong>
+          <span class="muted">Complete all 6 real-world clinical imaging tasks to build hands-on muscle memory.</span>
+        </div>
+        <button class="small-btn" id="btn-hide-missions">Hide Guide</button>
+      </div>
+      <div class="missions-grid" id="missions-grid"></div>
+    </section>
+
+    <!-- Main Enterprise Application Workspace -->
+    <div class="workspace">
+      <!-- Left Navigation Rail -->
+      <nav class="sidebar" aria-label="PACS Admin modules">
+        <div class="nav-group-label">CLINICAL WORKFLOW</div>
+        <button class="nav-item active" data-tab="studies">
+          <span class="nav-icon">📋</span>
+          <span class="nav-text">Studies &amp; Worklist</span>
+          <span class="nav-count" id="badge-studies">5</span>
+        </button>
+        <button class="nav-item" data-tab="exceptions">
+          <span class="nav-icon">⚠️</span>
+          <span class="nav-text">Exception Queue</span>
+          <span class="nav-count alert" id="badge-exceptions">2</span>
+        </button>
+
+        <div class="nav-group-label">INFRASTRUCTURE</div>
+        <button class="nav-item" data-tab="modalities">
+          <span class="nav-icon">🩻</span>
+          <span class="nav-text">Modalities / AE Config</span>
+          <span class="nav-count alert" id="badge-modalities">1</span>
+        </button>
+        <button class="nav-item" data-tab="hl7">
+          <span class="nav-icon">⇄</span>
+          <span class="nav-text">HL7 &amp; MWL Engine</span>
+          <span class="nav-count alert" id="badge-hl7">1</span>
+        </button>
+        <button class="nav-item" data-tab="protocols">
+          <span class="nav-icon">🖥️</span>
+          <span class="nav-text">Hanging Protocols</span>
+          <span class="nav-count alert" id="badge-protocols">1</span>
+        </button>
+
+        <div class="nav-group-label">SECURITY &amp; CONTINUITY</div>
+        <button class="nav-item" data-tab="security">
+          <span class="nav-icon">🔐</span>
+          <span class="nav-text">Access &amp; HIPAA Audit</span>
+          <span class="nav-count alert" id="badge-security">2</span>
+        </button>
+        <button class="nav-item" data-tab="downtime">
+          <span class="nav-icon">🚨</span>
+          <span class="nav-text">Downtime &amp; DR Drill</span>
+          <span class="nav-count cli" id="badge-downtime">DR</span>
+        </button>
+
+        <div class="nav-group-label">WINDOWS ADMIN TOOLS</div>
+        <button class="nav-item" data-tab="shell">
+          <span class="nav-icon">&gt;_</span>
+          <span class="nav-text">DCMTK &amp; SQL Shell</span>
+          <span class="nav-count cli">PS</span>
+        </button>
+        <button class="nav-item" data-tab="docs">
+          <span class="nav-icon">📖</span>
+          <span class="nav-text">Process Docs &amp; Visuals</span>
+          <span class="nav-count ok">GUIDE</span>
+        </button>
+        <button class="nav-item" data-tab="readiness">
+          <span class="nav-icon">📟</span>
+          <span class="nav-text">On-Call &amp; Exam</span>
+          <span class="nav-count cli" id="badge-readiness">0/15</span>
+        </button>
+
+        <div class="sidebar-footer">
+          <div class="storage-meter">
+            <div class="storage-row"><span>Tier-1 NVMe Cache</span><span>64%</span></div>
+            <div class="bar"><div class="bar-fill" style="width:64%"></div></div>
+          </div>
+          <div class="storage-meter">
+            <div class="storage-row"><span>Cloud VNA Sync</span><span class="emerald">100%</span></div>
+            <div class="bar"><div class="bar-fill emerald" style="width:100%"></div></div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Active Module Viewport -->
+      <main class="main-pane" id="main-pane"></main>
+    </div>
+
+    <!-- Bottom Live Audit & Event Strip -->
+    <footer class="audit-bar">
+      <div class="audit-label">LIVE AUDIT LOG</div>
+      <div class="audit-feed" id="audit-feed"></div>
+      <div class="audit-clock" id="win-clock">08:18 AM · Windows 11 Enterprise</div>
+    </footer>
+  </div>
+
+  <!-- Modal Container -->
+  <div class="modal-backdrop hidden" id="sim-modal">
+    <div class="modal-window" id="sim-modal-content"></div>
+  </div>
+
+</body>
+</html>
