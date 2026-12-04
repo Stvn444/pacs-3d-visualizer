@@ -3,8 +3,12 @@ import { createInitialState } from './data/simStore.js';
 import { executeShellCommand } from './shell/pacsShell.js';
 import { renderDocsMarkup } from './docs/processDocs.js';
 import { renderReadinessTab, READINESS_QUESTIONS } from './exam/readinessModule.js';
+import { renderSecurityTab } from './security/securityModule.js';
+import { renderDowntimeTab } from './downtime/downtimeModule.js';
+import { OrthancClient } from './services/orthancClient.js';
 
-const STORAGE_KEY = 'pacs_admin_sim_state_v1';
+const STORAGE_KEY = 'pacs_admin_sim_state_v2';
+const orthanc = new OrthancClient('/orthanc');
 
 function loadSavedState() {
   try {
@@ -89,6 +93,14 @@ function checkMissions() {
   if (state.sqlAudited && state.reportSigned) {
     state.missions.runSqlAndSign = true;
   }
+  const staleDisabled = state.users.every((u) => !(u.hrStatus === 'TERMINATED' && u.pacsStatus === 'ACTIVE'));
+  const vipHandled = state.hipaaAudit.every((ev) => !ev.suspicious || ev.escalated);
+  if (staleDisabled && vipHandled) {
+    state.missions.hipaaSecurity = true;
+  }
+  if (state.downtime?.completed) {
+    state.missions.completeDowntime = true;
+  }
   renderMissions();
   renderSidebarBadges();
   saveState();
@@ -131,11 +143,23 @@ const MISSION_DEFS = [
     title: '6. Run SQL Audit & Sign ORU',
     sub: 'Run a SQL query in DCMTK/SQL Shell & sign a report in Viewer.',
   },
+  {
+    key: 'hipaaSecurity',
+    tab: 'security',
+    title: '7. AD Offboarding & HIPAA Audit',
+    sub: 'Disable terminated tech t.brooks & lock VIP chart snooper (MRN-990011).',
+  },
+  {
+    key: 'completeDowntime',
+    tab: 'downtime',
+    title: '8. Complete 2 AM Downtime DR',
+    sub: 'Run all 4 phases of the PACS outage, STAT backfill & parity audit.',
+  },
 ];
 
 function renderMissions() {
   const doneCount = Object.values(state.missions).filter(Boolean).length;
-  missionScore.textContent = `${doneCount} / 6`;
+  missionScore.textContent = `${doneCount} / ${MISSION_DEFS.length}`;
 
   missionsGrid.innerHTML = MISSION_DEFS.map((m) => {
     const done = state.missions[m.key];
@@ -176,14 +200,29 @@ function renderSidebarBadges() {
   hpBadge.textContent = hpErr > 0 ? `${hpErr} ALRT` : 'OK';
   hpBadge.className = `nav-count ${hpErr > 0 ? 'alert' : 'ok'}`;
 
+  const secIssues =
+    state.users.filter((u) => u.hrStatus === 'TERMINATED' && u.pacsStatus === 'ACTIVE').length +
+    state.hipaaAudit.filter((ev) => ev.suspicious && !ev.escalated).length;
+  const secBadge = document.getElementById('badge-security');
+  if (secBadge) {
+    secBadge.textContent = secIssues > 0 ? `${secIssues} ALRT` : 'OK';
+    secBadge.className = `nav-count ${secIssues > 0 ? 'alert' : 'ok'}`;
+  }
+
+  const dtBadge = document.getElementById('badge-downtime');
+  if (dtBadge) {
+    dtBadge.textContent = state.downtime?.completed ? '✓ DR' : state.downtime?.phase > 0 ? `P${state.downtime.phase}` : 'DR';
+    dtBadge.className = `nav-count ${state.downtime?.completed ? 'ok' : state.downtime?.phase > 0 ? 'alert' : 'cli'}`;
+  }
+
   const examAns = state.examAnswers || {};
   const correct = Object.entries(examAns).filter(
     ([idx, pick]) => READINESS_QUESTIONS[Number(idx)]?.ans === pick
   ).length;
   const rdBadge = document.getElementById('badge-readiness');
   if (rdBadge) {
-    rdBadge.textContent = `${correct}/12`;
-    rdBadge.className = `nav-count ${correct >= 10 ? 'ok' : 'cli'}`;
+    rdBadge.textContent = `${correct}/${READINESS_QUESTIONS.length}`;
+    rdBadge.className = `nav-count ${correct >= 12 ? 'ok' : 'cli'}`;
   }
 }
 
@@ -1203,7 +1242,19 @@ function renderActiveTab() {
   else if (state.activeTab === 'protocols') renderProtocolsTab();
   else if (state.activeTab === 'shell') renderShellTab();
   else if (state.activeTab === 'docs') mainPane.innerHTML = renderDocsMarkup();
-  else if (state.activeTab === 'readiness') {
+  else if (state.activeTab === 'security') {
+    renderSecurityTab(mainPane, state, {
+      logAudit,
+      openModal,
+      closeModal,
+      onStateChange: () => checkMissions(),
+    });
+  } else if (state.activeTab === 'downtime') {
+    renderDowntimeTab(mainPane, state, {
+      logAudit,
+      onStateChange: () => checkMissions(),
+    });
+  } else if (state.activeTab === 'readiness') {
     renderReadinessTab(mainPane, state, {
       logAudit,
       onStateChange: () => {
@@ -1213,6 +1264,113 @@ function renderActiveTab() {
     });
   }
 }
+
+// =========================================================
+// REAL ORTHANC DICOM SERVER LIVE BRIDGE MODAL (fetch REST API)
+// =========================================================
+function openOrthancModal() {
+  const statusLbl = document.getElementById('orthanc-status-label');
+  openModal(`
+    <div class="modal-head">
+      <h2>🔌 Live Orthanc DICOM Server Bridge (Real REST API &amp; C-ECHO)</h2>
+      <button class="small-btn" id="m-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">
+        Connect this console to a <strong>real Orthanc DICOM Server</strong> via HTTP REST (<code>GET /system</code>, <code>GET /studies?expand</code>, <code>POST /instances</code>, <code>POST /modalities/{id}/echo</code>). Run <code>docker compose up -d</code> in the repo root to spin up a real local Orthanc server on port <code>8042</code> (DICOM port <code>4242</code>).
+      </p>
+
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+        <label class="form-field" style="flex:1;min-width:240px;">
+          <span>Orthanc REST Endpoint URL (local Vite proxy: <code>/orthanc</code> or CORS URL)</span>
+          <input type="text" id="orth-url" class="mono" value="${orthanc.baseUrl}" />
+        </label>
+        <button class="btn primary" id="btn-orth-test">⚡ Connect &amp; Sync Studies</button>
+      </div>
+
+      <div class="kv-box" id="orth-result-box">
+        <div class="kv-k ${orthanc.connected ? 'emerald' : 'blue'}">${orthanc.connected ? '🟢 LIVE ORTHANC CONNECTED' : 'SIMULATION MODE (NO LIVE SERVER CONNECTED YET)'}</div>
+        <div class="kv-v" style="font-weight:400;" id="orth-result-text">
+          ${
+            orthanc.connected
+              ? `Connected to ${orthanc.systemInfo?.Name} (Orthanc v${orthanc.systemInfo?.Version} · AE Title: ${orthanc.systemInfo?.DicomAet} · Port ${orthanc.systemInfo?.DicomPort})`
+              : 'Click "Connect & Sync Studies" after running docker compose up -d locally—or keep exploring with realistic simulated hospital data.'
+          }
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <div class="kv-box" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="kv-k blue">UPLOAD REAL .DCM TO ORTHANC (POST /instances)</div>
+          <input type="file" id="orth-dcm-upload" accept=".dcm,application/dicom" />
+          <span class="muted" style="font-size:12px;">Sends a real binary DICOM file over HTTP to Orthanc and pulls it straight into the Worklist.</span>
+        </div>
+        <div class="kv-box" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="kv-k emerald">FIRE REAL DICOM C-ECHO (POST /modalities/CT_ER_01/echo)</div>
+          <button class="btn success" id="btn-orth-echo">⚡ Trigger Real Orthanc C-ECHO</button>
+          <span class="muted" style="font-size:12px;">Executes a genuine DICOM network association handshake from Orthanc!</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="m-cancel">Close</button>
+    </div>
+  `);
+
+  const resText = document.getElementById('orth-result-text');
+  document.getElementById('m-close').onclick = closeModal;
+  document.getElementById('m-cancel').onclick = closeModal;
+
+  document.getElementById('btn-orth-test').onclick = async () => {
+    const url = document.getElementById('orth-url').value.trim();
+    orthanc.setBaseUrl(url);
+    resText.textContent = `Connecting to ${url}/system ...`;
+    try {
+      const info = await orthanc.connect();
+      const liveStudies = await orthanc.getStudiesExpanded();
+      // Merge real Orthanc studies to top of Worklist!
+      state.studies = [...liveStudies, ...state.studies.filter((s) => !s.isLiveOrthanc)];
+      if (statusLbl) statusLbl.textContent = `Live: ${info.DicomAet}`;
+      resText.innerHTML = `<span class="emerald">✓ LIVE CONNECTED: ${info.Name} (Orthanc v${info.Version} · AE: ${info.DicomAet}) — Synced ${liveStudies.length} live DICOM studies!</span>`;
+      logAudit('ORTHANC', 'INFO', `Connected to LIVE Orthanc v${info.Version} (${info.DicomAet}) — synced ${liveStudies.length} real DICOM studies.`);
+      renderSidebarBadges();
+      renderActiveTab();
+    } catch (err) {
+      orthanc.connected = false;
+      if (statusLbl) statusLbl.textContent = 'Orthanc: Simulated';
+      resText.innerHTML = `<span class="amber">Could not reach live Orthanc at "${url}" (${err.message}). Run <code>docker compose up -d</code> locally for live mode; staying in Simulation Mode seamlessly.</span>`;
+      logAudit('ORTHANC', 'WARN', `Live Orthanc unreachable at ${url} (${err.message}) — using Simulation Mode.`);
+    }
+  };
+
+  document.getElementById('orth-dcm-upload').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const resp = await orthanc.uploadDicomFile(file);
+      const liveStudies = await orthanc.getStudiesExpanded();
+      state.studies = [...liveStudies, ...state.studies.filter((s) => !s.isLiveOrthanc)];
+      resText.innerHTML = `<span class="emerald">✓ Uploaded real DICOM "${file.name}" to Orthanc (Instance ID: ${resp.ID}) &amp; added to live Worklist!</span>`;
+      logAudit('ORTHANC', 'INFO', `POST /instances uploaded "${file.name}" to live Orthanc (${resp.ID}).`);
+      renderSidebarBadges();
+      renderActiveTab();
+    } catch (err) {
+      resText.innerHTML = `<span class="red">Upload failed: ${err.message}. Connect a live Orthanc server first.</span>`;
+    }
+  });
+
+  document.getElementById('btn-orth-echo').onclick = async () => {
+    try {
+      const ms = await orthanc.dicomEcho('CT_ER_01');
+      resText.innerHTML = `<span class="emerald">✓ REAL DICOM C-ECHO PASSED (Orthanc -> CT_ER_01 · ${ms}ms · 0x0000 Success)!</span>`;
+      logAudit('ORTHANC', 'INFO', `Live Orthanc DICOM C-ECHO -> CT_ER_01 PASSED (${ms}ms).`);
+    } catch (err) {
+      resText.innerHTML = `<span class="amber">C-ECHO failed: ${err.message}. Start local Orthanc via docker compose up -d first.</span>`;
+    }
+  };
+}
+
+document.getElementById('btn-orthanc-connect')?.addEventListener('click', openOrthancModal);
 
 // Global Controls
 document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -1244,9 +1402,9 @@ function updateClock() {
 updateClock();
 setInterval(updateClock, 15000);
 
-// Boot (honor #readiness or other tab hashes when jumping from 3D view)
+// Boot (honor #readiness, #security, #downtime, or other tab hashes)
 const hashTab = window.location.hash.replace('#', '');
-if (['studies', 'exceptions', 'modalities', 'hl7', 'protocols', 'shell', 'docs', 'readiness'].includes(hashTab)) {
+if (['studies', 'exceptions', 'modalities', 'hl7', 'protocols', 'security', 'downtime', 'shell', 'docs', 'readiness'].includes(hashTab)) {
   state.activeTab = hashTab;
   document.querySelectorAll('.nav-item').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === hashTab);

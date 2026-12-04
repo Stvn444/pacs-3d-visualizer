@@ -6,6 +6,13 @@ export default defineConfig({
   server: {
     port: 5173,
     open: false,
+    proxy: {
+      '/orthanc': {
+        target: 'http://localhost:8042',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/orthanc/, ''),
+      },
+    },
   },
   build: {
     outDir: 'dist',

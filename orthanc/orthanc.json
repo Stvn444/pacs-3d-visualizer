@@ -1,0 +1,16 @@
+{
+  "Name": "PACS_PROD_ORTHANC",
+  "DicomAet": "PACS_PROD",
+  "DicomPort": 4242,
+  "HttpPort": 8042,
+  "RemoteAccessAllowed": true,
+  "AuthenticationEnabled": false,
+  "DicomAlwaysAllowEcho": true,
+  "DicomAlwaysAllowFind": true,
+  "DicomAlwaysAllowStore": true,
+  "DicomModalities": {
+    "CT_ER_01": ["CT_ER_01", "127.0.0.1", 4242],
+    "MR_3T_02": ["MR_3T_02", "127.0.0.1", 4242],
+    "CARD_CATH_01": ["CARD_CATH_01", "127.0.0.1", 4242]
+  }
+}

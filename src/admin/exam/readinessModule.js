@@ -216,6 +216,39 @@ export const READINESS_QUESTIONS = [
     ans: 0,
     why: 'Study Splitting & Merging is a core daily PACS Admin I workflow ensuring every ordered exam has its exact matching anatomical series for accurate interpretation and billing.',
   },
+  {
+    cat: 'User Access & RBAC',
+    q: 'An HR offboarding alert shows a traveling CT technologist left the hospital 2 days ago, yet their PACS account is still ACTIVE. What is the correct HIPAA-compliant action?',
+    opts: [
+      'Disable/deprovision their PACS account immediately and verify Active Directory group sync so terminated staff cannot access PHI.',
+      'Leave it active in case they return next year.',
+      'Share their login with the next traveling tech.',
+    ],
+    ans: 0,
+    why: 'Prompt offboarding via Active Directory / RBAC and prohibiting shared logins are mandatory HIPAA Security Rule safeguards.',
+  },
+  {
+    cat: 'HIPAA Audit',
+    q: 'The Hospital Privacy Officer asks: "Who opened this VIP patient’s CT scan last night?" How do you investigate?',
+    opts: [
+      'Query the PACS HIPAA Access Audit Log by Patient MRN, cross-check each user’s role and active clinical relationship, flag unauthorized snooping, lock the account if needed, and export the audit trail.',
+      'Ask around the break room who looked at it.',
+      'Delete the audit log so nobody gets in trouble.',
+    ],
+    ans: 0,
+    why: 'Every chart view, export, and Break-the-Glass override is logged for HIPAA audits. Unauthorized VIP snooping must be escalated immediately to the Privacy Officer.',
+  },
+  {
+    cat: 'Downtime & DR',
+    q: 'Primary PACS goes completely offline at 2:00 AM. How does the hospital keep scanning safely, and in what order do you backfill exams once PACS recovers?',
+    opts: [
+      'Scanners buffer images locally + use Downtime Paper Requisitions & Read-Only VNA viewer for priors; on recovery, backfill STAT ER/Trauma & Cath Lab studies FIRST, then Routine exams, and verify 100% study-count parity.',
+      'Stop all ER trauma CT scans until 8:00 AM.',
+      'Flush every scanner simultaneously at maximum speed and skip reconciling paper requisitions.',
+    ],
+    ans: 0,
+    why: 'Controlled downtime keeps patient care moving safely; STAT-first backfill prevents DICOM router saturation, and parity audits confirm zero lost exams.',
+  },
 ];
 
 export function renderReadinessTab(container, runtimeState, { logAudit, onStateChange }) {
@@ -234,7 +267,7 @@ export function renderReadinessTab(container, runtimeState, { logAudit, onStateC
         <p>Eisenhower Health requires on-call rotations and Year-1 certification readiness. Drill realistic after-hours STAT pages and test your score across all 12 core competencies.</p>
       </div>
       <div class="toolbar">
-        <span class="pill ${correctCount >= 10 ? 'online' : 'ct'}">EXAM SCORE: ${correctCount} / ${READINESS_QUESTIONS.length} (${pct}%)</span>
+        <span class="pill ${correctCount >= 12 ? 'online' : 'ct'}">EXAM SCORE: ${correctCount} / ${READINESS_QUESTIONS.length} (${pct}%)</span>
         <button class="small-btn" id="btn-reset-exam">↺ Retake Exam</button>
       </div>
     </div>
@@ -276,11 +309,11 @@ export function renderReadinessTab(container, runtimeState, { logAudit, onStateC
       </div>
     </div>
 
-    <!-- Section 2: 12-Question Scored PACS Admin I Readiness Exam -->
+    <!-- Section 2: 15-Question Scored PACS Admin I Readiness Exam -->
     <div class="card">
       <div class="card-head">
-        <span>🎓 Part 2 · 12-Question PACS Administrator I Readiness Exam</span>
-        <span class="pill ${correctCount >= 10 ? 'online' : 'unread'}">${answeredCount} / 12 Answered</span>
+        <span>🎓 Part 2 · 15-Question PACS Administrator I Readiness Exam</span>
+        <span class="pill ${correctCount >= 12 ? 'online' : 'unread'}">${answeredCount} / ${READINESS_QUESTIONS.length} Answered</span>
       </div>
       <div class="card-pad" style="display:flex;flex-direction:column;gap:14px;">
         ${READINESS_QUESTIONS.map((q, qIdx) => {

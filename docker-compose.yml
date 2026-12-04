@@ -1,0 +1,17 @@
+services:
+  orthanc:
+    image: orthancteam/orthanc:latest
+    container_name: pacs-orthanc-prod
+    restart: unless-stopped
+    ports:
+      - "8042:8042" # Orthanc HTTP REST API & Web Explorer
+      - "4242:4242" # DICOM C-ECHO / C-FIND / C-STORE Port
+    volumes:
+      - ./orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
+      - orthanc_db:/var/lib/orthanc/db
+    environment:
+      - ORTHANC__NAME=PACS_PROD_ORTHANC
+      - ORTHANC__DICOM_AET=PACS_PROD
+
+volumes:
+  orthanc_db:

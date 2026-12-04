@@ -19,13 +19,16 @@
         <span class="env-badge cpacs">CPACS_CORE (:11112)</span>
       </div>
       <div class="titlebar-right">
+        <button class="win-btn" id="btn-orthanc-connect" title="Connect to a live Orthanc DICOM server via REST API (GET /system, GET /studies, POST /instances)">
+          🔌 <span id="orthanc-status-label">Orthanc: Simulated</span>
+        </button>
         <a class="win-btn nav-switch-link" href="./index.html" title="Switch back to Interactive 3D PACS Visualizer">
-          🌐 3D Architecture View
+          🌐 3D View
         </a>
         <button class="win-btn mission-toggle" id="btn-toggle-missions">
-          🎯 Day-1 Missions: <strong id="mission-score">0 / 6</strong>
+          🎯 Missions: <strong id="mission-score">0 / 8</strong>
         </button>
-        <button class="win-btn" id="btn-reset-sim" title="Reset all shift incidents">↺ Reset Shift</button>
+        <button class="win-btn" id="btn-reset-sim" title="Reset all shift incidents">↺ Reset</button>
       </div>
     </header>
 
@@ -74,6 +77,18 @@
           <span class="nav-count alert" id="badge-protocols">1</span>
         </button>
 
+        <div class="nav-group-label">SECURITY &amp; CONTINUITY</div>
+        <button class="nav-item" data-tab="security">
+          <span class="nav-icon">🔐</span>
+          <span class="nav-text">Access &amp; HIPAA Audit</span>
+          <span class="nav-count alert" id="badge-security">2</span>
+        </button>
+        <button class="nav-item" data-tab="downtime">
+          <span class="nav-icon">🚨</span>
+          <span class="nav-text">Downtime &amp; DR Drill</span>
+          <span class="nav-count cli" id="badge-downtime">DR</span>
+        </button>
+
         <div class="nav-group-label">WINDOWS ADMIN TOOLS</div>
         <button class="nav-item" data-tab="shell">
           <span class="nav-icon">&gt;_</span>
@@ -88,7 +103,7 @@
         <button class="nav-item" data-tab="readiness">
           <span class="nav-icon">📟</span>
           <span class="nav-text">On-Call &amp; Exam</span>
-          <span class="nav-count cli" id="badge-readiness">0/12</span>
+          <span class="nav-count cli" id="badge-readiness">0/15</span>
         </button>
 
         <div class="sidebar-footer">

@@ -12,23 +12,24 @@ An interactive **Three.js 3D enterprise medical imaging architecture visualizer*
 - **2x2 Diagnostic Reading Workstation & 60s Guided Demo:** Interactive WW/WL contrast/brightness windowing, Invert, 10cm Calibration Ruler, Hanging Protocols, Exam Filters, and HL7 `ORU^R01` report signing.
 
 ### 2. Windows Enterprise PACS Admin Console Simulator (`admin.html`)
-- **6 Guided Day-1 PACS Admin Shift Missions** with `localStorage` progress persistence.
-- **Studies & Worklist + Study Split:** Search Radiology & CPACS exams, trigger VNA prior prefetches, push `C-STORE`, open Diagnostic Viewer, and perform interactive **Study Splits** onto secondary RIS Accession #s.
-- **Exception Queue Reconciliation:** Reconcile quarantined exams against live RIS orders with built-in 2-identifier (Name + DOB) patient safety verification.
-- **Modalities & AE Title Registry:** Fix misconfigured AE Titles (`PACS_PRO` → `PACS_PROD`), onboard new modalities (`AE Title`, `IP`, `Port 104 / 11112`), and test live `C-ECHO`.
-- **HL7 v2 & MWL Engine:** Inspect raw `MSH`/`PID`/`ORC`/`OBR`/`OBX` segments and restart stalled MLLP channels.
-- **Reading Room & Hanging Protocols:** Configure wildcard Series Description rules, VNA prior prefetch windows, Dictation Context Sync, Clear Local Cache, and DICOM GSDF calibration checks.
-- **Windows PowerShell / DCMTK & SQL Shell:** Run live `ping`, `echoscu`, `findscu -mwl`, `storescu`, `hl7status`, and `sql` queries against the live simulator database.
-- **2:00 AM On-Call Pager Drill & 12-Question Scored Readiness Exam** + **Plain-English Process Docs & Visuals**.
+- **🔌 Real Orthanc DICOM Server Integration (`orthancClient.js` + `docker-compose.yml`):** Connects via real `fetch()` REST API calls (`GET /system`, `GET /studies?expand`, `POST /instances`, `POST /modalities/{id}/echo`) to a live Orthanc DICOM server—with seamless Simulation Mode fallback on GitHub Pages.
+- **🔐 User Access (Active Directory / RBAC) & HIPAA VIP Audits:** Provision/deprovision AD-synced clinical roles with least-privilege permissions, disable stale terminated accounts, investigate unauthorized VIP chart access ("Break-the-Glass"), lock offending accounts, and export real CSV HIPAA audit reports.
+- **🚨 Full 4-Phase 2:00 AM PACS Downtime & Disaster Recovery (DR) Simulator:** Practice declaring Code Gray, local scanner buffering, Cloud VNA read-only continuity, STAT-first controlled backfill, 100% study-count parity verification, and RTO/RPO architecture.
+- **8 Guided Day-1 PACS Admin Shift Missions** with `localStorage` progress persistence.
+- **Studies & Worklist + Study Split**, **Exception Queue Reconciliation** (2-identifier safety), **Modalities & AE Registry**, **HL7 v2 & MWL Engine**, **Hanging Protocols + GSDF/Cache QA**, **Windows DCMTK/SQL Shell** (`netstat`, `ipconfig`, `echoscu`, `findscu`, `storescu`, `dcmdump`, `hl7parse`, `sql`), **15-Question Scored Readiness Exam**, and **Plain-English Process Docs & Visuals**.
 
-## Run Locally
+## Run Locally (With Optional Real Orthanc DICOM Server)
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173` (click **Admin Console** in the top bar to switch to `/admin.html`).
+To connect a **real Orthanc DICOM Server** locally (zero CORS config needed—Vite proxies `/orthanc` → `http://localhost:8042`):
+```bash
+docker compose up -d
+```
+Then open `http://localhost:5173/admin.html` and click **`🔌 Orthanc: Simulated`** → **`⚡ Connect & Sync Studies`**.
 
 ## Production Build
 
