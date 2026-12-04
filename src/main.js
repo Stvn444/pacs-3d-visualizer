@@ -1,5 +1,6 @@
 import './styles.css';
 import {
+  FLASHCARDS,
   GLOSSARY,
   INTERVIEW_QUESTIONS,
   LEARNING_STAGES,
@@ -35,6 +36,12 @@ const welcomeCard = document.getElementById('welcome-card');
 const demoBanner = document.getElementById('demo-banner');
 const demoBannerText = document.getElementById('demo-banner-text');
 const autoDemoBtn = document.getElementById('btn-auto-demo');
+const lookCuePill = document.getElementById('look-cue-pill');
+const lookCueText = document.getElementById('look-cue-text');
+const cuePulseBtn = document.getElementById('btn-cue-pulse');
+const coachStatsEl = document.getElementById('coach-stats');
+const coachTipEl = document.getElementById('coach-tip');
+const coachGoBtn = document.getElementById('btn-coach-go');
 
 // Troubleshoot DOM
 const ticketQueueView = document.getElementById('ticket-queue-view');
@@ -86,21 +93,31 @@ function load3dProgress() {
     if (raw) {
       const p = JSON.parse(raw);
       return {
-        stages: new Set(Array.isArray(p.stages) ? p.stages : []),
+        masteredStages: new Set(Array.isArray(p.masteredStages) ? p.masteredStages : []),
         tickets: new Set(Array.isArray(p.tickets) ? p.tickets : []),
         confidentQs: new Set(Array.isArray(p.confidentQs) ? p.confidentQs : []),
+        masteredCards: new Set(Array.isArray(p.masteredCards) ? p.masteredCards : []),
+        pipelineBuilt: Boolean(p.pipelineBuilt),
       };
     }
   } catch {
     // Ignore storage issues
   }
-  return { stages: new Set(), tickets: new Set(), confidentQs: new Set() };
+  return {
+    masteredStages: new Set(),
+    tickets: new Set(),
+    confidentQs: new Set(),
+    masteredCards: new Set(),
+    pipelineBuilt: false,
+  };
 }
 
 const initialProg = load3dProgress();
-const visitedStages = initialProg.stages;
+const masteredStages = initialProg.masteredStages;
 const solvedTickets = initialProg.tickets;
 const confidentQs = initialProg.confidentQs;
+const masteredCards = initialProg.masteredCards;
+let pipelineBuilt = initialProg.pipelineBuilt;
 const allLogs = [];
 
 function save3dProgress() {
@@ -108,9 +125,11 @@ function save3dProgress() {
     localStorage.setItem(
       PROGRESS_KEY,
       JSON.stringify({
-        stages: Array.from(visitedStages),
+        masteredStages: Array.from(masteredStages),
         tickets: Array.from(solvedTickets),
         confidentQs: Array.from(confidentQs),
+        masteredCards: Array.from(masteredCards),
+        pipelineBuilt,
       })
     );
   } catch {
@@ -122,14 +141,62 @@ function dismissWelcome() {
   welcomeCard?.classList.add('hidden');
 }
 
-// Mastery Tracker (6 learn stages + 5 troubleshooting tickets = 11)
+// Verified Mastery Tracker (6 quiz-verified stages + 5 solved tickets + 1 pipeline drill = 12)
+let activeCoachAction = () => {};
+
+function updateStudyCoach() {
+  if (!coachStatsEl || !coachTipEl || !coachGoBtn) return;
+  coachStatsEl.textContent = `Quizzes ${masteredStages.size}/6 · Pipeline ${pipelineBuilt ? '✓' : '—'} · Cards ${masteredCards.size}/${FLASHCARDS.length}`;
+
+  const nextUnmasteredIdx = LEARNING_STAGES.findIndex((_, i) => !masteredStages.has(i));
+  if (nextUnmasteredIdx !== -1) {
+    const st = LEARNING_STAGES[nextUnmasteredIdx];
+    coachTipEl.textContent = `Next 2-min goal: Study Stage ${st.step} (${st.shortTitle.slice(3)}) & pass its 10s quiz to verify mastery.`;
+    coachGoBtn.textContent = `Stage ${st.step} Quiz →`;
+    activeCoachAction = () => {
+      switchLearnTab('tour');
+      selectLearnStage(nextUnmasteredIdx, true);
+      setStageSubTab('quiz');
+    };
+  } else if (!pipelineBuilt) {
+    coachTipEl.textContent = 'All 6 stage quizzes passed! Now test recall: build the 6-stage pipeline from memory.';
+    coachGoBtn.textContent = 'Build Pipeline →';
+    activeCoachAction = () => {
+      switchLearnTab('memory');
+      switchMemoryTab('pipeline');
+    };
+  } else if (masteredCards.size < FLASHCARDS.length) {
+    coachTipEl.textContent = `Pipeline mastered! Drill the remaining ${FLASHCARDS.length - masteredCards.size} spaced-repetition flashcards.`;
+    coachGoBtn.textContent = 'Drill Cards →';
+    activeCoachAction = () => {
+      switchLearnTab('memory');
+      switchMemoryTab('flashcards');
+    };
+  } else {
+    coachTipEl.textContent = 'Learn Mastery 100%! Ready for hands-on P1 Help Desk Tickets in Troubleshoot Lab.';
+    coachGoBtn.textContent = 'Troubleshoot →';
+    activeCoachAction = () => setMode('troubleshoot');
+  }
+}
+
+coachGoBtn?.addEventListener('click', () => activeCoachAction());
+
 function updateMastery() {
-  const total = visitedStages.size + solvedTickets.size;
-  masteryText.textContent = `${total} / 11 Mastered`;
+  const total = masteredStages.size + solvedTickets.size + (pipelineBuilt ? 1 : 0);
+  masteryText.textContent = `${total} / 12 Verified`;
   if (ticketSolvedCount) {
     ticketSolvedCount.textContent = `${solvedTickets.size} / 5 Solved`;
   }
+  updateStudyCoach();
   save3dProgress();
+}
+
+function updateLookCue(text, show = true) {
+  if (!lookCuePill || !lookCueText) return;
+  if (text) lookCueText.textContent = text;
+  const shouldShow = show && currentMode === 'learn' && !demoTimer && welcomeCard?.classList.contains('hidden');
+  lookCuePill.classList.toggle('hidden', !shouldShow);
+  lookCuePill.classList.toggle('panel-closed', leftPanel.classList.contains('collapsed'));
 }
 
 // Console Telemetry Logger
@@ -187,8 +254,23 @@ const dicomModal = initDicomInspectorModal({
   onLog: (tag, msg) => pushLog(tag, msg),
 });
 
-// Initialize Illustrated Process Guide Modal
-const guideModal = initGuideModal();
+// Initialize Illustrated Process Guide Modal (with 1-click jump to 3D stages & Memory Lab!)
+const guideModal = initGuideModal({
+  onJumpStage: (stageIdx) => {
+    setMode('learn');
+    switchLearnTab('tour');
+    selectLearnStage(stageIdx, true);
+  },
+  onJumpMemory: (sub) => {
+    setMode('learn');
+    switchLearnTab('memory');
+    switchMemoryTab(sub || 'pipeline');
+  },
+  onJumpTroubleshoot: (scenarioId) => {
+    setMode('troubleshoot');
+    if (scenarioId) activateScenario(scenarioId);
+  },
+});
 
 // =========================================================
 // MODE SWITCHING (LEARN / TROUBLESHOOT / INTERVIEW PREP)
@@ -221,13 +303,16 @@ function setMode(mode) {
       resetScenarioQuietly();
     }
     selectLearnStage(activeStageIdx, true);
+    updateLookCue(LEARNING_STAGES[activeStageIdx].lookCue, true);
   } else if (mode === 'troubleshoot') {
     stopAutoDemo();
+    updateLookCue(null, false);
     pacsScene.clearFocusHighlight();
     pacsScene.setCameraPreset('overview');
     updateCameraPresetHighlight('overview');
   } else if (mode === 'interview') {
     stopAutoDemo();
+    updateLookCue(null, false);
     if (activeScenarioId !== 'normal') {
       resetScenarioQuietly();
     }
@@ -246,6 +331,7 @@ document.getElementById('btn-collapse-left').addEventListener('click', () => {
   leftPanel.classList.add('collapsed');
   reopenLeftBtn.classList.remove('hidden');
   cameraDock.classList.add('panel-closed');
+  lookCuePill?.classList.add('panel-closed');
   pacsScene.setLeftInset(0);
 });
 
@@ -254,10 +340,14 @@ reopenLeftBtn.addEventListener('click', () => {
   leftPanel.classList.remove('collapsed');
   reopenLeftBtn.classList.add('hidden');
   cameraDock.classList.remove('panel-closed');
+  lookCuePill?.classList.remove('panel-closed');
   pacsScene.setLeftInset(438);
   document.querySelectorAll('.mode-tab').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.mode === currentMode);
   });
+  if (currentMode === 'learn') {
+    updateLookCue(LEARNING_STAGES[activeStageIdx]?.lookCue, true);
+  }
 });
 
 // Welcome Showcase Buttons
@@ -287,6 +377,7 @@ const learnCodeExplainer = document.getElementById('learn-code-explainer');
 const learnTakeaways = document.getElementById('learn-takeaways');
 const learnDeepLink = document.getElementById('learn-deep-link');
 const learnQuizQ = document.getElementById('learn-quiz-q');
+const learnQuizStatus = document.getElementById('learn-quiz-status');
 const learnQuizOptions = document.getElementById('learn-quiz-options');
 const learnQuizFeedback = document.getElementById('learn-quiz-feedback');
 const learnQaQ = document.getElementById('learn-qa-q');
@@ -325,12 +416,12 @@ function clearFailPreview(st) {
 function renderStepper() {
   stepperEl.innerHTML = LEARNING_STAGES.map((st, idx) => {
     const isActive = idx === activeStageIdx;
-    const isVisited = visitedStages.has(idx);
+    const isMastered = masteredStages.has(idx);
     const shortLbl = st.shortTitle.split('. ')[1].split(' ')[0];
     return `
-      <button class="step-pill ${isActive ? 'active' : ''} ${isVisited && !isActive ? 'visited' : ''}" data-stage="${idx}">
+      <button class="step-pill ${isActive ? 'active' : ''} ${isMastered ? 'mastered' : ''}" data-stage="${idx}" title="${isMastered ? 'Quiz Verified ✓' : 'Pass 10s quiz to unlock ✓'}">
         <span><strong class="step-num">${st.step}</strong>${shortLbl}</span>
-        ${isVisited ? '<span class="step-check">✓</span>' : ''}
+        ${isMastered ? '<span class="step-check">✓</span>' : '<span class="step-dot-pending">○</span>'}
       </button>`;
   }).join('');
 
@@ -344,8 +435,6 @@ function renderStepper() {
 
 function selectLearnStage(idx, animateScene = true) {
   activeStageIdx = (idx + LEARNING_STAGES.length) % LEARNING_STAGES.length;
-  visitedStages.add(activeStageIdx);
-  updateMastery();
   renderStepper();
 
   const st = LEARNING_STAGES[activeStageIdx];
@@ -360,6 +449,10 @@ function selectLearnStage(idx, animateScene = true) {
   learnSummary.textContent = st.summary;
   learnFailText.textContent = st.failurePreview;
   learnStageCounter.textContent = `${st.step} / ${LEARNING_STAGES.length}`;
+
+  if (animateScene) {
+    updateLookCue(st.lookCue, true);
+  }
 
   // Interactive Protocol Code Dissector
   learnCodeTitle.textContent = st.codeTitle;
@@ -390,7 +483,12 @@ function selectLearnStage(idx, animateScene = true) {
     learnDeepLink.textContent = `🖥️ ${st.adminDeepLabel}`;
   }
 
-  // Mini Knowledge Check Quiz (Deterministically rotated order)
+  // Quiz-Verified Knowledge Check (Passing unlocks verified ✓ mastery!)
+  const alreadyMastered = masteredStages.has(activeStageIdx);
+  if (learnQuizStatus) {
+    learnQuizStatus.textContent = alreadyMastered ? '✓ Quiz Verified' : 'Pass to unlock ✓';
+    learnQuizStatus.classList.toggle('verified', alreadyMastered);
+  }
   learnQuizQ.textContent = st.quiz.q;
   learnQuizFeedback.classList.add('hidden');
   const rot = activeStageIdx % st.quiz.options.length;
@@ -406,6 +504,16 @@ function selectLearnStage(idx, animateScene = true) {
       learnQuizFeedback.classList.remove('hidden', 'right', 'wrong');
       learnQuizFeedback.classList.add(opt.ok ? 'right' : 'wrong');
       learnQuizFeedback.textContent = `${opt.ok ? '✓ ' : '✕ '}${opt.why}`;
+      if (opt.ok) {
+        masteredStages.add(activeStageIdx);
+        if (learnQuizStatus) {
+          learnQuizStatus.textContent = '✓ Quiz Verified';
+          learnQuizStatus.classList.add('verified');
+        }
+        renderStepper();
+        updateMastery();
+        pushLog('ADMIN', `Stage ${st.step} Quiz Verified ✓ (${masteredStages.size}/6 stages mastered).`);
+      }
     });
   });
 
@@ -413,7 +521,7 @@ function selectLearnStage(idx, animateScene = true) {
   learnQaQ.textContent = st.interviewQ;
   learnQaA.textContent = st.interviewA;
   learnQaA.classList.add('hidden');
-  toggleStageQaBtn.textContent = 'Show Answer';
+  toggleStageQaBtn.textContent = 'Reveal Answer';
 
   if (animateScene) {
     pacsScene.applyScenarioVisuals({ ...SCENARIOS[0], focusCamera: null });
@@ -451,7 +559,7 @@ previewFailBtn.addEventListener('click', () => {
 
 toggleStageQaBtn.addEventListener('click', () => {
   const hidden = learnQaA.classList.toggle('hidden');
-  toggleStageQaBtn.textContent = hidden ? 'Show Answer' : 'Hide Answer';
+  toggleStageQaBtn.textContent = hidden ? 'Reveal Answer' : 'Hide Answer';
 });
 
 document.getElementById('btn-prev-stage').addEventListener('click', () => {
@@ -464,24 +572,232 @@ document.getElementById('btn-next-stage').addEventListener('click', () => {
   selectLearnStage(activeStageIdx + 1, true);
 });
 
-document.getElementById('btn-replay-stage').addEventListener('click', () => {
+function replayCurrentStageBurst() {
   const st = LEARNING_STAGES[activeStageIdx];
   if (failPreviewActive) clearFailPreview(st);
   pacsScene.setCameraPreset(st.camera);
   st.highlightLinks.forEach((lnk, i) => {
     setTimeout(() => pacsScene.fireStudyBurst(lnk, st.protocolType), i * 260);
   });
+}
+
+document.getElementById('btn-replay-stage').addEventListener('click', replayCurrentStageBurst);
+cuePulseBtn?.addEventListener('click', replayCurrentStageBurst);
+
+// Learn Sub-Tabs (Tour vs Memory Lab vs Glossary)
+function switchLearnTab(tab) {
+  document.querySelectorAll('[data-learntab]').forEach((b) => b.classList.toggle('active', b.dataset.learntab === tab));
+  document.getElementById('learn-tour-pane')?.classList.toggle('hidden', tab !== 'tour');
+  document.getElementById('learn-memory-pane')?.classList.toggle('hidden', tab !== 'memory');
+  document.getElementById('learn-glossary-pane')?.classList.toggle('hidden', tab !== 'glossary');
+  if (tab === 'tour') {
+    updateLookCue(LEARNING_STAGES[activeStageIdx]?.lookCue, true);
+  } else if (tab === 'memory') {
+    updateLookCue('Memory Lab active: every correct pipeline step lights up the live 3D hospital!', true);
+  } else {
+    updateLookCue(null, false);
+  }
+}
+
+document.querySelectorAll('[data-learntab]').forEach((btn) => {
+  btn.addEventListener('click', () => switchLearnTab(btn.dataset.learntab));
 });
 
-// Learn Sub-Tabs (Tour vs Glossary)
-document.querySelectorAll('.sub-tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const tab = btn.dataset.learntab;
-    document.querySelectorAll('.sub-tab').forEach((b) => b.classList.toggle('active', b === btn));
-    document.getElementById('learn-tour-pane').classList.toggle('hidden', tab !== 'tour');
-    document.getElementById('learn-glossary-pane').classList.toggle('hidden', tab !== 'glossary');
+// =========================================================
+// MEMORY LAB: DRILL 1 (6-STAGE PIPELINE BUILDER) + DRILL 2 (12 FLASHCARDS)
+// =========================================================
+const pipeGridEl = document.getElementById('pipe-grid');
+const pipeFeedbackEl = document.getElementById('pipe-feedback');
+const pipeProgFill = document.getElementById('pipe-prog-fill');
+const pipePillBadge = document.getElementById('pipe-pill-badge');
+
+const PIPELINE_CARDS = [
+  { stepIdx: 0, title: 'ER Doctor Places Exam Order', sub: 'Epic Radiant / Cupid → HL7 ORM^O01', hint: 'Everything starts with the doctor placing an order in Epic (HL7 ORM^O01) to create an Accession #.' },
+  { stepIdx: 1, title: 'Scanner Pulls Scheduled Worklist', sub: 'DICOM C-FIND · MWL Port 105', hint: 'Before scanning, how does the scanner pull the patient’s MRN & Accession # without manual typing? (MWL!)' },
+  { stepIdx: 2, title: 'Modality Acquires & Sends Images', sub: 'DICOM C-STORE · Port 104 / 11112', hint: 'After selecting the patient from MWL, the scanner completes the scan and transmits images via DICOM C-STORE.' },
+  { stepIdx: 3, title: 'PACS Matches Acc#, Archives & Prefetches', sub: 'Enterprise PACS Core + Cloud VNA', hint: 'Once C-STORE arrives, PACS matches the Accession #, archives to Cloud VNA, and prefetches prior scans.' },
+  { stepIdx: 4, title: 'Reading Room Opens Hanging Protocol', sub: 'Barco Monitors + 2x2 MPR + Priors', hint: 'With images archived and priors prefetched, the doctor opens the study on the Reading Room workstation.' },
+  { stepIdx: 5, title: 'Doctor Signs & Delivers Final Report', sub: 'Dictation Sync → HL7 ORU^R01 to EHR', hint: 'The final step closes the loop: signed dictation sends an HL7 ORU^R01 report back to Epic!' },
+];
+
+let pipeOrder = [];
+let pipeNextExpected = 0;
+let pipeMistakes = 0;
+
+function shuffleCards(list) {
+  const arr = list.slice();
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  // Ensure it never starts already perfectly sorted
+  if (arr.every((c, idx) => c.stepIdx === idx)) {
+    [arr[0], arr[3]] = [arr[3], arr[0]];
+  }
+  return arr;
+}
+
+function resetPipelineGame() {
+  pipeOrder = shuffleCards(PIPELINE_CARDS);
+  pipeNextExpected = 0;
+  pipeMistakes = 0;
+  if (pipeFeedbackEl) pipeFeedbackEl.classList.add('hidden');
+  renderPipelineGame();
+}
+
+function renderPipelineGame() {
+  if (!pipeGridEl) return;
+  const pct = Math.round((pipeNextExpected / PIPELINE_CARDS.length) * 100);
+  if (pipeProgFill) pipeProgFill.style.width = `${pct}%`;
+  if (pipePillBadge) pipePillBadge.textContent = pipelineBuilt ? '✓ 6/6' : `${pipeNextExpected}/6`;
+
+  pipeGridEl.innerHTML = pipeOrder
+    .map((card) => {
+      const locked = card.stepIdx < pipeNextExpected;
+      return `
+        <button class="pipe-btn ${locked ? 'locked' : ''}" data-stepidx="${card.stepIdx}" ${locked ? 'disabled' : ''}>
+          <div class="pipe-btn-main">
+            <span class="pipe-btn-title">${card.title}</span>
+            <span class="pipe-btn-sub">${card.sub}</span>
+          </div>
+          <span class="pipe-order-badge">${locked ? `✓ ${card.stepIdx + 1}` : '?'}</span>
+        </button>`;
+    })
+    .join('');
+
+  pipeGridEl.querySelectorAll('.pipe-btn:not(:disabled)').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const picked = Number(btn.dataset.stepidx);
+      const expectedCard = PIPELINE_CARDS[pipeNextExpected];
+      if (picked === pipeNextExpected) {
+        const st = LEARNING_STAGES[picked];
+        pipeNextExpected++;
+        pacsScene.setCameraPreset(st.camera);
+        updateCameraPresetHighlight(st.camera);
+        pacsScene.setFocusHighlight(st.highlightNodes, st.highlightLinks);
+        if (st.burstLink) pacsScene.fireStudyBurst(st.burstLink, st.protocolType);
+        updateLookCue(`Step ${picked + 1} Locked! ${st.lookCue}`, true);
+
+        pipeFeedbackEl.classList.remove('hidden', 'wrong');
+        pipeFeedbackEl.classList.add('right');
+        if (pipeNextExpected === PIPELINE_CARDS.length) {
+          pipelineBuilt = true;
+          updateMastery();
+          pipeFeedbackEl.innerHTML = `<strong>🎉 6/6 Pipeline Mastered!</strong> (${pipeMistakes === 0 ? 'Flawless run!' : `${pipeMistakes} miss${pipeMistakes > 1 ? 'es' : ''}`}) You can now walk an interviewer through the full hospital imaging flow from memory.`;
+          pushLog('ADMIN', 'Memory Lab: 6-Stage Hospital Pipeline built from memory ✓');
+        } else {
+          pipeFeedbackEl.innerHTML = `<strong>✓ Step ${picked + 1} Correct:</strong> ${expectedCard.title}. Now pick <strong>Step ${pipeNextExpected + 1}</strong>!`;
+        }
+        renderPipelineGame();
+      } else {
+        pipeMistakes++;
+        btn.classList.add('wrong-flash');
+        setTimeout(() => btn.classList.remove('wrong-flash'), 420);
+        pipeFeedbackEl.classList.remove('hidden', 'right');
+        pipeFeedbackEl.classList.add('wrong');
+        pipeFeedbackEl.innerHTML = `<strong>✕ Not Step ${pipeNextExpected + 1} yet.</strong> Hint: ${expectedCard.hint}`;
+      }
+    });
   });
+}
+
+document.getElementById('btn-pipe-reset')?.addEventListener('click', resetPipelineGame);
+
+// Drill 2: 12-Card Spaced-Repetition Flashcard Deck
+const fcProgressLabel = document.getElementById('fc-progress-label');
+const fcProgFill = document.getElementById('fc-prog-fill');
+const fcPillBadge = document.getElementById('fc-pill-badge');
+const fcTagEl = document.getElementById('fc-tag');
+const fcQueueChip = document.getElementById('fc-queue-chip');
+const fcQuestionEl = document.getElementById('fc-question');
+const fcAnswerWrap = document.getElementById('fc-answer-wrap');
+const fcAnswerEl = document.getElementById('fc-answer');
+const fcFlipRow = document.getElementById('fc-flip-row');
+const fcRateRow = document.getElementById('fc-rate-row');
+
+let fcQueue = [];
+let fcFlipped = false;
+
+function buildFlashcardQueue() {
+  const unmastered = FLASHCARDS.filter((c) => !masteredCards.has(c.id));
+  fcQueue = unmastered.map((c) => c.id);
+  fcFlipped = false;
+  renderFlashcard();
+}
+
+function renderFlashcard() {
+  if (!fcQuestionEl) return;
+  const total = FLASHCARDS.length;
+  const mastered = masteredCards.size;
+  if (fcProgressLabel) fcProgressLabel.textContent = `SPACED REPETITION · ${mastered} / ${total} MASTERED`;
+  if (fcProgFill) fcProgFill.style.width = `${Math.round((mastered / total) * 100)}%`;
+  if (fcPillBadge) fcPillBadge.textContent = `${mastered}/${total}`;
+
+  if (fcQueue.length === 0) {
+    fcTagEl.textContent = '100% MASTERED';
+    fcTagEl.className = 'tag hl7';
+    fcQueueChip.textContent = '0 remaining';
+    fcQuestionEl.textContent = '🎉 You mastered all 12 PACS Admin I Flashcards!';
+    fcAnswerEl.textContent = 'Click "Reset Deck" anytime before your Eisenhower Health interview for a 3-minute rapid-fire warm-up, or head into Troubleshoot Lab to fix live tickets.';
+    fcAnswerWrap.classList.remove('hidden');
+    fcFlipRow.classList.add('hidden');
+    fcRateRow.classList.add('hidden');
+    return;
+  }
+
+  const card = FLASHCARDS.find((c) => c.id === fcQueue[0]);
+  fcTagEl.textContent = card.tag;
+  fcTagEl.className = 'tag dicom';
+  fcQueueChip.textContent = `${fcQueue.length} due in queue`;
+  fcQuestionEl.textContent = card.front;
+  fcAnswerEl.textContent = card.back;
+  fcAnswerWrap.classList.toggle('hidden', !fcFlipped);
+  fcFlipRow.classList.toggle('hidden', fcFlipped);
+  fcRateRow.classList.toggle('hidden', !fcFlipped);
+}
+
+document.getElementById('btn-fc-flip')?.addEventListener('click', () => {
+  fcFlipped = true;
+  renderFlashcard();
 });
+
+document.getElementById('btn-fc-again')?.addEventListener('click', () => {
+  if (!fcQueue.length) return;
+  const currentId = fcQueue.shift();
+  // Spaced-repetition re-insert: bring missed card back 2 cards later so recall sticks!
+  const insertAt = Math.min(2, fcQueue.length);
+  fcQueue.splice(insertAt, 0, currentId);
+  fcFlipped = false;
+  renderFlashcard();
+});
+
+document.getElementById('btn-fc-gotit')?.addEventListener('click', () => {
+  if (!fcQueue.length) return;
+  const currentId = fcQueue.shift();
+  masteredCards.add(currentId);
+  fcFlipped = false;
+  updateMastery();
+  renderFlashcard();
+});
+
+document.getElementById('btn-fc-reset')?.addEventListener('click', () => {
+  masteredCards.clear();
+  updateMastery();
+  buildFlashcardQueue();
+});
+
+function switchMemoryTab(tab) {
+  document.querySelectorAll('[data-memtab]').forEach((b) => b.classList.toggle('active', b.dataset.memtab === tab));
+  document.getElementById('mem-pipeline-view')?.classList.toggle('hidden', tab !== 'pipeline');
+  document.getElementById('mem-flashcards-view')?.classList.toggle('hidden', tab !== 'flashcards');
+}
+
+document.querySelectorAll('[data-memtab]').forEach((btn) => {
+  btn.addEventListener('click', () => switchMemoryTab(btn.dataset.memtab));
+});
+
+resetPipelineGame();
+buildFlashcardQueue();
 
 // Searchable Glossary
 const glossaryListEl = document.getElementById('glossary-list');
@@ -517,9 +833,9 @@ function startAutoDemo() {
     return;
   }
   setMode('learn');
-  // Switch to tour tab if glossary was open
-  document.querySelector('[data-learntab="tour"]').click();
+  switchLearnTab('tour');
   demoBanner.classList.remove('hidden');
+  updateLookCue(null, false);
   autoDemoBtn.textContent = '■ Stop Demo';
 
   let step = 0;
@@ -549,7 +865,10 @@ function stopAutoDemo() {
     demoTimer = null;
   }
   demoBanner.classList.add('hidden');
-  autoDemoBtn.textContent = '▶ 60s Demo';
+  autoDemoBtn.textContent = '▶ Demo';
+  if (currentMode === 'learn') {
+    updateLookCue(LEARNING_STAGES[activeStageIdx]?.lookCue, true);
+  }
 }
 
 autoDemoBtn.addEventListener('click', startAutoDemo);
@@ -1106,22 +1425,18 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Boot Sequence: Open into full, unobstructed 3D Overview with Recruiter Showcase card
-const hadSavedProgress = visitedStages.size > 0 || solvedTickets.size > 0;
 renderScenarioList();
 updateKpis(SCENARIOS[0], false);
-const savedStagesSnapshot = new Set(visitedStages);
 selectLearnStage(0, false);
-if (!hadSavedProgress) {
-  visitedStages.clear();
-} else {
-  visitedStages.clear();
-  savedStagesSnapshot.forEach((s) => visitedStages.add(s));
-}
 updateMastery();
 renderStepper();
 pacsScene.clearFocusHighlight();
 pacsScene.setLeftInset(0);
 pacsScene.setCameraPreset('overview');
+if (window.location.hash === '#memory') {
+  setMode('learn');
+  switchLearnTab('memory');
+}
 pushLog('ADMIN', 'Enterprise PACS / RIS / CPACS 3D Visualizer ready — click "▶ Play 60s Demo", any 3D device, or choose a mode above.');
 
 window.__pacsNodes = NODES;

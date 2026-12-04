@@ -222,6 +222,7 @@ export const LEARNING_STAGES = [
     id: 'order',
     step: 1,
     timeLabel: '8:10 AM · ER Check-In',
+    lookCue: 'Watch emerald HL7 ORM^O01 packets leave Epic Radiant/Cupid into the HL7 Engine.',
     adminDeepLink: './admin.html#hl7',
     adminDeepLabel: 'Practice in HL7 Engine →',
     shortTitle: '1. Order (HL7)',
@@ -265,6 +266,7 @@ export const LEARNING_STAGES = [
     id: 'mwl',
     step: 2,
     timeLabel: '8:12 AM · CT Room',
+    lookCue: 'Watch the HL7/MWL Broker fan scheduled orders out to CT, MRI, X-Ray, and Cath Lab.',
     adminDeepLink: './admin.html#hl7',
     adminDeepLabel: 'Fix MWL Queue in Admin Console →',
     shortTitle: '2. Worklist (MWL)',
@@ -308,6 +310,7 @@ export const LEARNING_STAGES = [
     id: 'acquire',
     step: 3,
     timeLabel: '8:15 AM · Scanning',
+    lookCue: 'Watch cyan DICOM C-STORE (:104) and violet CPACS (:11112) arcs push scans to PACS Core.',
     adminDeepLink: './admin.html#modalities',
     adminDeepLabel: 'Configure AE Titles & C-ECHO →',
     shortTitle: '3. Send (C-STORE)',
@@ -351,6 +354,7 @@ export const LEARNING_STAGES = [
     id: 'archive',
     step: 4,
     timeLabel: '8:16 AM · PACS Core',
+    lookCue: 'Notice the 3 layers: PACS_PROD (NVMe), CPACS_CORE, front Exception Pod, and Cloud VNA above.',
     adminDeepLink: './admin.html#exceptions',
     adminDeepLabel: 'Reconcile Exception Queue →',
     shortTitle: '4. Archive & VNA',
@@ -394,6 +398,7 @@ export const LEARNING_STAGES = [
     id: 'reading',
     step: 5,
     timeLabel: '8:18 AM · Reading Room',
+    lookCue: 'See the 3 forward-facing Barco displays loading Axial CT, MRI Prior, and PowerScribe.',
     adminDeepLink: './admin.html#protocols',
     adminDeepLabel: 'Tune Hanging Protocols →',
     shortTitle: '5. Reading Room',
@@ -437,6 +442,7 @@ export const LEARNING_STAGES = [
     id: 'report',
     step: 6,
     timeLabel: '8:24 AM · Signed Report',
+    lookCue: 'Watch the high emerald HL7 ORU^R01 arc fly from the Reading Room all the way back to Epic!',
     adminDeepLink: './admin.html#studies',
     adminDeepLabel: 'Sign a Live ORU Report →',
     shortTitle: '6. Report (ORU)',
@@ -489,6 +495,22 @@ export const GLOSSARY = [
   { term: 'HL7 v2', full: 'Health Level 7 Version 2', def: 'Pipe-delimited (`|`) clinical text messaging protocol moving ADT (demographics), ORM (orders), and ORU (final reports) between EHR/RIS and PACS.' },
   { term: 'VNA', full: 'Vendor Neutral Archive', def: 'Long-term enterprise archive (often cloud-backed, e.g., Philips HealthSuite) storing imaging studies in standard DICOM format across departments.' },
   { term: 'Hanging Protocol', full: 'Automated Display Layout Rule', def: 'Rules that automatically arrange current exam series and prior studies across a radiologist’s monitors based on DICOM tags.' },
+];
+
+// 12-CARD SPACED-REPETITION RAPID-FIRE FLASHCARDS (Memory Lab)
+export const FLASHCARDS = [
+  { id: 'fc1', tag: 'HL7 vs DICOM', front: 'Which protocol moves text orders & reports, and which moves actual medical images?', back: 'HL7 v2 moves text workflows (ADT demographics, ORM orders, ORU reports). DICOM moves actual medical images, scanner worklists (MWL), and image metadata tags.' },
+  { id: 'fc2', tag: '3 Pillars', front: 'What 3 exact network settings must match on BOTH a scanner and PACS for C-STORE to work?', back: '1) AE Title (exact & case-sensitive, max 16 chars), 2) Static IP Address, and 3) TCP Port (104 for PACS_PROD, 11112 for CPACS_CORE).' },
+  { id: 'fc3', tag: 'DICOM CLI', front: 'A CT scanner stops sending after a vendor patch. What is your #1 first diagnostic command?', back: 'DICOM C-ECHO (echoscu -aet CT_ER_01 -aec PACS_PROD <IP> 104). It tests the DICOM association handshake in seconds without disrupting other scanners.' },
+  { id: 'fc4', tag: 'Identifiers', front: 'What is the difference between an MRN and an Accession Number?', back: 'MRN is the patient’s permanent lifetime account ID. Accession # (0008,0050) is the unique tracking number for ONE specific imaging order/exam.' },
+  { id: 'fc5', tag: 'MWL Outage', front: 'One patient is missing from MWL vs. ALL patients are missing from MWL — how does your triage differ?', back: '1 patient missing = check if order is marked "Arrived" in Epic Radiant/Cupid. ALL patients missing = check HL7 ORM^O01 outbound queue & restart the MWL Broker thread.' },
+  { id: 'fc6', tag: 'Patient Safety', front: 'A portable X-Ray lands in the Exception Queue with a mistyped Accession #. What must you check before merging?', back: 'Verify at least TWO patient identifiers (Patient Name + DOB) against the live RIS order/tech—NEVER repeat radiation or delete the study.' },
+  { id: 'fc7', tag: 'CPACS', front: 'How does Cardiology CPACS (Epic Cupid) differ from Radiology PACS (Epic Radiant)?', back: 'CPACS handles high-bandwidth multi-frame video ("cine loops") from Cath Labs & Echo plus DICOM Structured Reports (SR) that auto-populate EF & hemodynamic values into Cupid.' },
+  { id: 'fc8', tag: 'Hanging Protocols', front: 'A radiologist’s CT Chest layout breaks after a scanner update. Which DICOM tag do you inspect?', back: '(0008,103E) SeriesDescription (and BodyPartExamined). Switch brittle exact-match rules to wildcards like *CHEST* and verify VNA prior-prefetch rules.' },
+  { id: 'fc9', tag: 'HL7 ORU', front: 'A doctor signed a report 15 minutes ago, but the ER physician can’t see it in Epic. Where do you look?', back: 'Confirm the report is Final (not Draft) in dictation, then inspect the HL7 Engine outbound ORU^R01 queue for stalled ACKs or mismatched Accession #s.' },
+  { id: 'fc10', tag: 'HIPAA Audit', front: 'Privacy Officer asks: "Who opened this VIP patient’s chart?" What is your workflow?', back: 'Query the PACS HIPAA Access Audit Log by Patient MRN, verify each user’s clinical relationship, lock & escalate unauthorized snooping to the Privacy Officer, and export the CSV audit trail.' },
+  { id: 'fc11', tag: 'AD / RBAC', front: 'Why must terminated traveling technologists be disabled immediately in PACS / Active Directory?', back: 'HIPAA Security Rule compliance & least-privilege RBAC—preventing unauthorized PHI access and eliminating shared/stale accounts.' },
+  { id: 'fc12', tag: '2 AM Downtime', front: 'Primary PACS goes offline at 2 AM. How do scanners operate, and in what order do you backfill upon recovery?', back: 'Scanners buffer images locally + use Downtime Paper Requisitions & Read-Only VNA viewer for priors. On recovery, backfill STAT ER/Cath FIRST, Routine SECOND, then verify 100% study-count parity.' },
 ];
 
 // EISENHOWER-FOCUSED INTERVIEW PREP DECK

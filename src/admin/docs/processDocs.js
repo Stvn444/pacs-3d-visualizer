@@ -1,11 +1,14 @@
-// Plain-English, Easy-to-Understand Illustrated Process Documentation for Windows PACS Admin Simulator
+// Plain-English, Comprehensive Illustrated Process Documentation for Windows PACS Admin Simulator
 
 export function renderDocsMarkup() {
   return `
     <div class="pane-header">
       <div>
         <h1>PACS Administrator I — Plain-English Process Guide &amp; Visual Playbook</h1>
-        <p>No prior hospital jargon needed: start with everyday analogies, follow one real ER patient from check-in to diagnosis, then master the 4 core troubleshooting tickets.</p>
+        <p>No prior hospital jargon needed: master everyday analogies, the 6-stage patient journey, 6 real shift calls, Active Directory / HIPAA audits, and the 2:00 AM Downtime SOP.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn primary" href="./index.html#memory">🧠 Open 3D Memory Lab (Pipeline + 12 Flashcards)</a>
       </div>
     </div>
 
@@ -82,7 +85,7 @@ export function renderDocsMarkup() {
     <div class="card">
       <div class="card-head">
         <span>Visual 3 · Daily PACS Admin Troubleshooting Cheat Sheet</span>
-        <span class="pill stat">4 MOST COMMON CALLS</span>
+        <span class="pill stat">QUICK REFERENCE POSTER</span>
       </div>
       <div class="card-pad" style="display:flex;flex-direction:column;gap:14px;">
         <div class="img-frame">
@@ -91,11 +94,11 @@ export function renderDocsMarkup() {
       </div>
     </div>
 
-    <!-- Visual 2: Daily PACS Admin Troubleshooting Playbook -->
+    <!-- Section 4: 6 Most Common Real-Shift Hospital Calls -->
     <div class="card">
       <div class="card-head">
-        <span>Visual 2 · How to Handle the 4 Most Common Hospital Calls</span>
-        <span class="pill stat">REAL-SHIFT PLAYBOOK</span>
+        <span>Playbook · How to Handle the 6 Most Common Hospital Calls</span>
+        <span class="pill stat">REAL-SHIFT RUNBOOK</span>
       </div>
       <div class="card-pad">
         <div class="hp-grid">
@@ -134,24 +137,69 @@ export function renderDocsMarkup() {
               <strong class="emerald">Always give a quick workaround first if it's STAT!</strong>
             </div>
           </div>
+
+          <div class="kv-box" style="border-left:4px solid #c084fc;">
+            <div class="kv-k" style="color:#e9d5ff;">CALL 5 · "CATH LAB CINE LOOPS &amp; EF MISSING IN CUPID!"</div>
+            <div class="kv-v" style="font-weight:400;margin-top:6px;line-height:1.62;">
+              <strong>Plain English:</strong> Cardiology CPACS runs on dedicated Port <code>11112</code> (<code>CPACS_CORE</code>) for multi-frame video cine loops + Structured Reports (SR).<br />
+              <strong>Your Fix:</strong> Verify Cath Lab targets <code>CPACS_CORE:11112</code> (not Radiology Port 104), enable DICOM SR export, run <code>echoscu</code>, and resend cine runs.<br />
+              <strong class="red">Never ask Cardiology to hand-type 28 measurements!</strong>
+            </div>
+          </div>
+
+          <div class="kv-box" style="border-left:4px solid #fb7185;">
+            <div class="kv-k" style="color:#fda4af;">CALL 6 · "WHO OPENED THIS VIP PATIENT'S CHART?"</div>
+            <div class="kv-v" style="font-weight:400;margin-top:6px;line-height:1.62;">
+              <strong>Plain English:</strong> Privacy Officer HIPAA audit request for unauthorized PHI snooping or stale terminated accounts.<br />
+              <strong>Your Fix:</strong> Open <strong>Access &amp; HIPAA Audit</strong>, filter logs by MRN, verify care-team roles, disable unauthorized/terminated AD accounts immediately, and export CSV.<br />
+              <strong class="red">Never alter audit logs or leave terminated accounts active!</strong>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Section 3: What Your Actual Day Looks Like + Key Commands -->
+    <!-- Section 5: Security/RBAC + 2:00 AM Downtime SOP -->
+    <div class="split-grid">
+      <div class="card">
+        <div class="card-head">
+          <span>Active Directory RBAC &amp; HIPAA Security Rule</span>
+          <span class="pill online">ACCESS CONTROL</span>
+        </div>
+        <div class="card-pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="kv-box"><div class="kv-k blue">LEAST-PRIVILEGE RBAC</div><div class="kv-v" style="font-weight:400;">Radiologists sign ORU reports; Cardiologists get CPACS + Cupid SR; Technologists get MWL + QC Send ONLY (never study delete or PHI merge).</div></div>
+          <div class="kv-box"><div class="kv-k amber">AD SYNC &amp; TERMINATED ACCOUNTS</div><div class="kv-v" style="font-weight:400;">Never share logins. Disable terminated traveling techs in Active Directory &amp; PACS immediately during daily security audits.</div></div>
+          <div class="kv-box"><div class="kv-k emerald">VIP BREAK-GLASS &amp; AUDIT TRAIL</div><div class="kv-v" style="font-weight:400;">Every chart view is logged (User, Role, Workstation, MRN, Timestamp). Investigate anomalies, lock access, export CSV, escalate to Privacy Officer.</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>2:00 AM PACS Downtime &amp; Disaster Recovery SOP</span>
+          <span class="pill stat">4-PHASE DR</span>
+        </div>
+        <div class="card-pad" style="display:flex;flex-direction:column;gap:10px;">
+          <div class="kv-box"><div class="kv-k amber">PHASE 1 · LOCAL BUFFER &amp; PAPER REQS</div><div class="kv-v" style="font-weight:400;">Scanners store images on local SSDs while techs log Name, DOB, MRN &amp; Accession # on Downtime Paper Requisitions.</div></div>
+          <div class="kv-box"><div class="kv-k blue">PHASE 2 · READ-ONLY VNA PRIORS</div><div class="kv-v" style="font-weight:400;">Doctors review historical priors via the Read-Only Cloud VNA / DR viewer while STAT ER scans route locally or to backup teleradiology.</div></div>
+          <div class="kv-box"><div class="kv-k emerald">PHASES 3–4 · STAT-FIRST BACKFILL &amp; 100% PARITY</div><div class="kv-v" style="font-weight:400;">Once PACS Core passes C-ECHO, backfill <strong>STAT ER / Cath FIRST</strong>, Routine SECOND, reconcile paper reqs, and confirm 100% study-count parity.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 6: What Your Actual Day Looks Like + Key Commands -->
     <div class="split-grid">
       <div class="card">
         <div class="card-head"><span>What Your Actual Day Looks Like (PACS Admin I)</span></div>
         <div class="card-pad" style="display:flex;flex-direction:column;gap:10px;">
           <div class="kv-box"><div class="kv-k emerald">7:30 AM · MORNING HEALTH CHECK</div><div class="kv-v" style="font-weight:400;">Clear overnight Exception Queue typos, confirm HL7 queues are at 0, check Tier-1 storage &amp; Cloud VNA sync.</div></div>
-          <div class="kv-box"><div class="kv-k blue">9:00 AM · SCANNERS &amp; TECH SUPPORT</div><div class="kv-v" style="font-weight:400;">Troubleshoot CT/MRI/X-Ray connectivity, onboard new ultrasound/portable units, verify C-ECHO &amp; MWL.</div></div>
-          <div class="kv-box"><div class="kv-k" style="color:#c4b5fd;">11:00 AM · RADIOLOGIST &amp; CARDIOLOGY SUPPORT</div><div class="kv-v" style="font-weight:400;">Tune Hanging Protocols, Exam Filters, prior prefetch rules, and PowerScribe dictation sync on Windows PCs.</div></div>
-          <div class="kv-box"><div class="kv-k amber">2:00 PM · WORKSTATIONS &amp; STAFF TRAINING</div><div class="kv-v" style="font-weight:400;">Deploy Windows reading stations, verify Barco monitor calibration, coach staff on clean MWL workflows (English &amp; Spanish!).</div></div>
+          <div class="kv-box"><div class="kv-k blue">9:00 AM · SCANNERS &amp; TECH SUPPORT</div><div class="kv-v" style="font-weight:400;">Troubleshoot CT/MRI/X-Ray/Cath connectivity, onboard new ultrasound/portable units, verify C-ECHO &amp; MWL.</div></div>
+          <div class="kv-box"><div class="kv-k" style="color:#c4b5fd;">11:00 AM · RADIOLOGIST &amp; CARDIOLOGY SUPPORT</div><div class="kv-v" style="font-weight:400;">Tune Hanging Protocols, Exam Filters, prior prefetch rules, CPACS cine/SR, and PowerScribe dictation sync on Windows PCs.</div></div>
+          <div class="kv-box"><div class="kv-k amber">2:00 PM · WORKSTATIONS, HIPAA &amp; STAFF TRAINING</div><div class="kv-v" style="font-weight:400;">Deploy Windows reading stations, verify Barco GSDF calibration, audit AD/HIPAA logs, and coach staff on clean MWL workflows (English &amp; Spanish!).</div></div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-head"><span>The 5 Windows Commands &amp; 5 Tags to Memorize</span></div>
+        <div class="card-head"><span>The Top Windows Commands &amp; DICOM Tags to Memorize</span></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -161,9 +209,10 @@ export function renderDocsMarkup() {
               <tr><td class="mono blue">(0008,0050)</td><td><strong>Accession #</strong> — Single-exam tracking # linking scan to Epic.</td></tr>
               <tr><td class="mono blue">(0010,0020)</td><td><strong>Patient MRN</strong> — Lifetime patient ID linking old VNA priors.</td></tr>
               <tr><td class="mono blue">(0008,103E)</td><td><strong>SeriesDescription</strong> — Text label used by Hanging Protocols.</td></tr>
-              <tr><td class="mono emerald">echoscu</td><td><strong>DICOM Ping</strong> — Tests AE Title, IP &amp; Port handshake.</td></tr>
-              <tr><td class="mono emerald">findscu -mwl</td><td><strong>Worklist Test</strong> — Checks if MWL Broker returns patients.</td></tr>
-              <tr><td class="mono emerald">sql SELECT ...</td><td><strong>Database Audit</strong> — Finds STAT exams or stuck queues via SQL.</td></tr>
+              <tr><td class="mono emerald">echoscu</td><td><strong>DICOM Ping</strong> — Tests AE Title, IP &amp; Port handshake (104 / 11112).</td></tr>
+              <tr><td class="mono emerald">findscu -mwl</td><td><strong>Worklist Test</strong> — Checks if MWL Broker returns scheduled patients.</td></tr>
+              <tr><td class="mono emerald">dcmdump</td><td><strong>Tag Inspector</strong> — Prints raw DICOM header tags from any .dcm file.</td></tr>
+              <tr><td class="mono emerald">sql SELECT ...</td><td><strong>Database Audit</strong> — Finds STAT exams, stuck queues, or HIPAA logs.</td></tr>
             </tbody>
           </table>
         </div>

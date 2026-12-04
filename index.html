@@ -86,6 +86,13 @@
       <button class="mini-pill-btn" id="btn-stop-demo">Stop Demo</button>
     </div>
 
+    <!-- Floating "Look at 3D" Spatial Learning Cue Pill -->
+    <div class="look-cue-pill glass hidden" id="look-cue-pill">
+      <span class="look-cue-badge">👁 WATCH IN 3D</span>
+      <span class="look-cue-text" id="look-cue-text">Watch the green HL7 order travel from Epic Radiant/Cupid to the HL7 Engine.</span>
+      <button class="mini-pill-btn" id="btn-cue-pulse" title="Pulse 3D packet again">▶ Pulse</button>
+    </div>
+
     <!-- Floating Left Panel Collapse Handle -->
     <button class="panel-reopen-btn glass" id="btn-reopen-left" title="Show panel">
       › Open Workspace
@@ -103,9 +110,22 @@
 
       <!-- MODE 1: LEARN PACS -->
       <div class="mode-view" id="view-learn">
-        <div class="sub-tabs">
-          <button class="sub-tab active" data-learntab="tour">6-Stage Study Track</button>
-          <button class="sub-tab" data-learntab="glossary">Glossary (10 Terms)</button>
+        <!-- Live Next-Step Study Coach -->
+        <div class="study-coach-bar" id="study-coach-bar">
+          <div class="coach-top">
+            <span class="coach-eyebrow">🎯 STUDY COACH</span>
+            <span class="coach-stats" id="coach-stats">Quizzes 0/6 · Pipeline — · Cards 0/12</span>
+          </div>
+          <div class="coach-action-row">
+            <span class="coach-tip" id="coach-tip">Read Stage 1, watch the 3D beam, then pass the 10s quiz to unlock ✓ mastery.</span>
+            <button class="mini-pill-btn coach-cta" id="btn-coach-go">Go →</button>
+          </div>
+        </div>
+
+        <div class="sub-tabs three-col">
+          <button class="sub-tab active" data-learntab="tour">6-Stage Track</button>
+          <button class="sub-tab" data-learntab="memory">🧠 Memory Lab</button>
+          <button class="sub-tab" data-learntab="glossary">Glossary</button>
         </div>
 
         <!-- Lifecycle Tour Subview -->
@@ -170,7 +190,10 @@
           <!-- Sub-View C: Mini Knowledge Check + Interview Q&A -->
           <div class="stage-panel hidden" id="stage-panel-quiz">
             <div class="quiz-box">
-              <span class="quiz-eyebrow">✓ 10-SECOND KNOWLEDGE CHECK</span>
+              <div class="quiz-head-row">
+                <span class="quiz-eyebrow">✓ 10-SECOND KNOWLEDGE CHECK</span>
+                <span class="quiz-verify-pill" id="learn-quiz-status">Pass to unlock ✓</span>
+              </div>
               <p class="quiz-q" id="learn-quiz-q"></p>
               <div class="quiz-options" id="learn-quiz-options"></div>
               <div class="quiz-feedback hidden" id="learn-quiz-feedback"></div>
@@ -178,10 +201,11 @@
 
             <div class="qa-callout">
               <div class="qa-callout-head">
-                <span class="qa-eyebrow">🎤 INTERVIEWER WILL ASK YOU</span>
-                <button class="mini-pill-btn" id="btn-toggle-stage-qa">Show Answer</button>
+                <span class="qa-eyebrow">🎤 15-SECOND SAY-IT-OUT-LOUD PROMPT</span>
+                <button class="mini-pill-btn" id="btn-toggle-stage-qa">Reveal Answer</button>
               </div>
               <p class="qa-q" id="learn-qa-q"></p>
+              <p class="qa-hint">Tip: Say your answer out loud first while pointing at the 3D hospital, then reveal to compare.</p>
               <p class="qa-a hidden" id="learn-qa-a"></p>
             </div>
           </div>
@@ -191,6 +215,67 @@
             <button class="action-btn ghost" id="btn-prev-stage">← Prev</button>
             <span class="stage-counter" id="learn-stage-counter">1 / 6</span>
             <button class="action-btn primary" id="btn-next-stage">Next Stage →</button>
+          </div>
+        </div>
+
+        <!-- Memory Lab Subview (Active-Recall Pipeline Builder + 12-Card Spaced Repetition) -->
+        <div id="learn-memory-pane" class="learn-pane hidden">
+          <div class="memory-mode-pills">
+            <button class="mem-pill active" data-memtab="pipeline">
+              <span>1. Build 6-Stage Pipeline</span>
+              <span class="mem-pill-badge" id="pipe-pill-badge">0/6</span>
+            </button>
+            <button class="mem-pill" data-memtab="flashcards">
+              <span>2. 12 Flashcards</span>
+              <span class="mem-pill-badge" id="fc-pill-badge">0/12</span>
+            </button>
+          </div>
+
+          <!-- Drill 1: Build the 6-Stage Hospital Pipeline from Memory -->
+          <div id="mem-pipeline-view" class="learn-pane">
+            <div class="mem-intro-box">
+              <div class="mem-intro-head">
+                <span class="block-label">ACTIVE RECALL · ORDER THE HOSPITAL WORKFLOW</span>
+                <button class="mini-pill-btn" id="btn-pipe-reset">↻ Scramble</button>
+              </div>
+              <p class="muted-hint">Click the 6 scrambled steps in exact clinical order (<strong>Step 1 → Step 6</strong>). Each right pick fires a live 3D packet across the hospital!</p>
+              <div class="mem-prog-track"><div class="mem-prog-fill" id="pipe-prog-fill" style="width:0%"></div></div>
+            </div>
+            <div class="pipe-feedback hidden" id="pipe-feedback"></div>
+            <div class="pipe-grid" id="pipe-grid"></div>
+          </div>
+
+          <!-- Drill 2: 12-Card Spaced-Repetition Flashcards -->
+          <div id="mem-flashcards-view" class="learn-pane hidden">
+            <div class="mem-intro-box">
+              <div class="mem-intro-head">
+                <span class="block-label" id="fc-progress-label">SPACED REPETITION · 0 / 12 MASTERED</span>
+                <button class="mini-pill-btn" id="btn-fc-reset">↻ Reset Deck</button>
+              </div>
+              <div class="mem-prog-track"><div class="mem-prog-fill emerald" id="fc-prog-fill" style="width:0%"></div></div>
+            </div>
+
+            <div class="flashcard-stage" id="fc-stage">
+              <div class="flashcard" id="flashcard-card">
+                <div class="fc-meta">
+                  <span class="tag dicom" id="fc-tag">HL7 vs DICOM</span>
+                  <span class="fc-queue-chip" id="fc-queue-chip">12 left in queue</span>
+                </div>
+                <p class="fc-question" id="fc-question"></p>
+                <div class="fc-answer-wrap hidden" id="fc-answer-wrap">
+                  <span class="fc-ans-label">✓ PACS ADMIN ANSWER</span>
+                  <p class="fc-answer" id="fc-answer"></p>
+                </div>
+              </div>
+
+              <div class="fc-controls" id="fc-flip-row">
+                <button class="action-btn primary full-width" id="btn-fc-flip">Flip Card to Check Answer</button>
+              </div>
+              <div class="fc-rate-row hidden" id="fc-rate-row">
+                <button class="action-btn amber-ghost" id="btn-fc-again">↻ Practice Again (Re-Queue)</button>
+                <button class="action-btn success" id="btn-fc-gotit">✓ Got It (Mastered)</button>
+              </div>
+            </div>
           </div>
         </div>
 
