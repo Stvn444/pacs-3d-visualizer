@@ -1,8 +1,47 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { CAMERA_PRESETS, LINKS, NODES, ZONES } from '../data/pacsData.js';
 import { buildNodeModel } from './models.js';
+
+function createArchitecturalFloorTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#070e1c';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle architectural tile seams + corner crosshairs
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 512; i += 64) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+  for (let x = 0; x <= 512; x += 128) {
+    for (let y = 0; y <= 512; y += 128) {
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 const PROTOCOL_COLORS = {
   dicom: 0x22d3ee,
@@ -168,11 +207,18 @@ export class PacsScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
 
-    // Studio PBR environment reflections for brushed aluminum, medical white & glass server racks
+    // Studio PBR environment reflections for brushed aluminum, medical clearcoat & glass server racks
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.65;
     pmrem.dispose();
+
+    // Tasteful selective UnrealBloom post-processing (glows emissive lasers & conduits without washing white hardware!)
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.48, 0.88);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
 
     this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
@@ -190,6 +236,8 @@ export class PacsScene {
       const nw = window.innerWidth;
       const nh = window.innerHeight;
       this.renderer.setSize(nw, nh);
+      this.composer.setSize(nw, nh);
+      this.bloomPass.setSize(nw, nh);
       this.applyViewportFraming();
     });
   }
@@ -218,23 +266,20 @@ export class PacsScene {
     rimViolet.position.set(10, 7, 8);
     this.scene.add(rimViolet);
 
-    // Floor plane + technical grid
+    // Architectural semi-gloss clinical slate floor
+    const floorTex = createArchitecturalFloorTexture();
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(120, 120),
       new THREE.MeshStandardMaterial({
-        color: 0x070e1c,
-        roughness: 0.88,
-        metalness: 0.25,
+        map: floorTex,
+        roughness: 0.3,
+        metalness: 0.36,
       })
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -0.02;
     floor.receiveShadow = true;
     this.scene.add(floor);
-
-    const grid = new THREE.GridHelper(70, 70, 0x162b4a, 0x0d1b33);
-    grid.position.y = -0.01;
-    this.scene.add(grid);
 
     // Subtle floating atmospheric data motes for depth
     const count = 180;
@@ -866,6 +911,6 @@ export class PacsScene {
     }
 
     this.updateLabels();
-    this.renderer.render(this.scene, this.camera);
+    this.composer.render();
   }
 }
